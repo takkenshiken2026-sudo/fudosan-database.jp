@@ -1,22 +1,18 @@
 name: Build & Deploy Site
 
-# 静的サイトをビルドして gh-pages へ公開する自動デプロイ。
-# - main への push で自動実行（＝マージするだけで公開まで回る）
-# - 手動実行（Run workflow）にも対応
-# - 毎週日曜に再ビルド（データ更新の反映用）
+# 静的サイトをビルドして gh-pages へ公開する（手動実行のみ）。
 #
-# データDB（data/reinfolib.db）は Actions キャッシュで再利用し、
-# キャッシュが無い初回だけ「data-seed」リリースの reinfolib.db を取得する。
+# 注意: 本番 DB（data/reinfolib.db）は約12GBあり、リリース添付（1ファイル2GBまで）にも
+# Actions キャッシュ（10GBまで）にも載らない。そのため現状このワークフローは DB を用意できず、
+# 2026年7月以降、push・毎週の定期実行がすべて「Guard against empty-data deploy」で失敗していた。
+# 自動実行（push / schedule）は止め、DB を CI に渡せるようになった時だけ手動で使う。
+#
+# 通常の全ページ公開はローカルで scripts/deploy-gh-pages.sh を実行する。
+# 計測タグだけの反映は inject-ga-pages.yml が DB なしで行う。
+#
 # 取引データが極端に少ない場合はデプロイを中止し、本番の空データ上書きを防ぐ。
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "backend/**"
-      - "tools/**"
-      - "seo/**"
-      - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
     inputs:
       full_build:
@@ -25,8 +21,6 @@ on:
         default: "true"
         type: choice
         options: ["true", "false"]
-  schedule:
-    - cron: "0 18 * * 0"
 
 permissions:
   contents: write

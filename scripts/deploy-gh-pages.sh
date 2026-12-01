@@ -10,6 +10,18 @@ PREWARM_JOBS="${PREWARM_JOBS:-4}"
 
 cd "$ROOT"
 
+# 古いコードで本番を上書きしないよう、origin/main の変更をすべて取り込んでいるか確認する。
+# （2026-07-20 の公開は AdSense 追加前のコードでビルドされていた）
+# 意図して古いコードで公開する場合のみ ALLOW_STALE=1 を付けて実行する。
+if [[ "${ALLOW_STALE:-0}" != "1" ]]; then
+  git fetch -q origin main
+  BEHIND="$(git rev-list --count HEAD..origin/main)"
+  if [[ "$BEHIND" != "0" ]]; then
+    echo "中止: origin/main より ${BEHIND} コミット古いです。git pull してから実行してください。" >&2
+    exit 1
+  fi
+fi
+
 echo "=== 購入参考データの事前計算 ==="
 python3 tools/prewarm_purchase_insights.py --jobs "$PREWARM_JOBS"
 
