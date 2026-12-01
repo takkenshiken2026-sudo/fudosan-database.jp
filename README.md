@@ -44,6 +44,26 @@ bash scripts/deploy-gh-pages.sh --full # ビルドして gh-pages へ push
 GA4 計測タグ（`backend/app/web/templates/_ga4.html`）だけは、`main` への push 時に
 `Inject GA4 tag into gh-pages` ワークフローが DB なしで公開済み HTML に差し込みます。
 
+`deploy-gh-pages.sh` は次の場合に公開を中止します（意図的に公開する場合のみ `ALLOW_STALE=1`）。
+
+- 手元のコードが `origin/main` と一致しない／`backend` `tools` `seo` に未コミットの変更がある
+- ビルド結果に GA4 計測タグの無いページが1件でもある
+
+### 本番サイトの自動点検（毎日 07:17 JST）
+
+`Site health check` ワークフローが毎日次を点検します。問題があれば `site-health` ラベルの
+Issue を作成して所有者に通知し（内容が変わった時と7日ごとに再通知）、解消すると自動で閉じます。
+
+| 点検内容 | 問題時の動き |
+|----------|--------------|
+| gh-pages の全ページに GA4 タグがあるか | 自動で差し込んで公開（自動修復） |
+| 本番のトップ・下層ページが表示され GA4 タグが配信されているか | Issue で通知 |
+| `ads.txt` と AdSense タグが本番にあるか | Issue で通知 |
+| `main` のサイト変更が7日以上本番に未公開になっていないか | Issue で通知（未公開のコミット一覧付き） |
+| 直近3日の自動処理（Actions）に失敗が無いか | Issue で通知 |
+
+公開リポジトリの定期実行は60日間コミットが無いと GitHub に無効化されるため、点検のたびに自身を有効化し直します。
+
 ```bash
 # ローカルで全ページ生成（約2〜3時間、DB必須）
 python3 tools/build_public_site.py --full

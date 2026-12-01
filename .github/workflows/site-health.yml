@@ -1,0 +1,95 @@
+name: Site health check
+
+# 本番サイト（gh-pages）の公開・計測状態を毎日点検する。
+#
+# 2026年7〜12月、自動デプロイが4か月間失敗し続け、GA4 タグが一度も公開されていない
+# ことに誰も気づけなかった。その再発防止として次を行う。
+#   1. GA4 タグが無いページがあれば自動で差し込んで公開する（自動修復）
+#   2. 本番サイトの応答・GA4 タグ・ads.txt・AdSense タグを確認する
+#   3. main の変更が一定日数以上本番に公開されていなければ検知する
+#   4. 直近の自動処理の失敗を検知する
+#   5. 問題があれば Issue を作成して所有者に通知し、解消したら自動で閉じる
+#
+# 公開リポジトリの定期実行は、60日間コミットが無いと GitHub が自動で無効にする。
+# 監視が止まらないよう、毎回このワークフロー自身を有効化し直す。
+
+on:
+  schedule:
+    # 毎日 07:17（日本時間）
+    - cron: "17 22 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: deploy-pages
+  cancel-in-progress: false
+
+env:
+  SITE_URL: https://fudosan-database.jp
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Checkout gh-pages
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: site
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install jinja2==3.1.6 pydantic-settings==2.8.1
+
+      - name: Repair missing GA4 tags
+        id: repair
+        run: |
+          python3 tools/inject_head_tags.py site
+          cd site
+          N="$(git diff --name-only | wc -l)"
+          echo "repaired=$N" >> "$GITHUB_OUTPUT"
+          if [ "$N" = "0" ]; then
+            echo "修復不要"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -q -am "Inject GA4 tag (auto repair) $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push origin HEAD:gh-pages
+          echo "::warning::GA4 タグが無いページ ${N} 件を自動修復しました。"
+
+      - name: Check site health
+        id: health
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 tools/site_health_check.py \
+            --site-dir site \
+            --out health-report.md \
+            --repaired "${{ steps.repair.outputs.repaired }}" \
+            --issue
+          cat health-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep scheduled workflow enabled
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/site-health.yml/enable"
+
+      - name: Mark run as failed when problems exist
+        if: steps.health.outputs.problems == 'true'
+        run: |
+          echo "::error::本番サイトに問題があります。Issue と実行結果の概要を確認してください。"
+          exit 1

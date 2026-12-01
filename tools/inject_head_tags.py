@@ -62,7 +62,8 @@ def inject(html: str, snippet: str) -> str | None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="公開済み HTML に GA4 計測タグを差し込む")
     parser.add_argument("site_dir", type=Path, help="公開ディレクトリ（gh-pages のチェックアウト先）")
-    parser.add_argument("--check", action="store_true", help="書き換えず、未設置ページ数だけ表示する")
+    parser.add_argument("--check", action="store_true",
+                        help="書き換えず未設置ページ数を表示し、1件でもあれば終了コード 1 を返す")
     args = parser.parse_args()
 
     site = args.site_dir.resolve()
@@ -93,6 +94,9 @@ def main() -> int:
 
     verb = "未設置（差し込み対象）" if args.check else "差し込み"
     print(f"{verb}: {changed:,} / 設置済み: {already:,} / head なし（対象外）: {no_head:,}")
+    if args.check:
+        # 公開前の確認用。未設置のページが1件でもあれば失敗にする
+        return 1 if changed else 0
     if not args.check and "id=G-" not in (site / "index.html").read_text(encoding="utf-8"):
         print("ERROR: トップページに計測タグがありません", file=sys.stderr)
         return 1
