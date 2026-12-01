@@ -111,6 +111,9 @@ jobs:
           test -f public_site/index.html || { echo "ABORT: ビルド結果が空です"; exit 1; }
           test -f public_site/satei/index.html && echo "査定ページを生成しました" || echo "::warning::satei ページが生成されていません"
 
+      - name: Verify GA4 tag on all pages
+        run: python3 tools/inject_head_tags.py public_site --check
+
       - name: Deploy to gh-pages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -121,7 +124,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "Deploy static site $(date -u +%Y-%m-%dT%H:%MZ)"
+          git commit -q -m "Deploy static site $(date -u +%Y-%m-%dT%H:%MZ) (main@${GITHUB_SHA::12})"
           git push -f \
             "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
             gh-pages
