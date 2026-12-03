@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ja" prefix="og: https://ogp.me/ns#">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>取引事例レポート作成 | 不動産相場ナビ</title>
+  <meta name="description" content="市区町村を指定して取引事例レポートをプレビュー。仲介店の顧客説明資料に。">
+  <meta name="robots" content="noindex,follow">
+  <link rel="canonical" href="http://testserver/report/new">
+  <link rel="alternate" hreflang="ja" href="http://testserver/report/new">
+  <link rel="alternate" hreflang="x-default" href="http://testserver/report/new">
+
+  
+
+  
+  
+
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-KT3F7RTLC2"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-KT3F7RTLC2');
+  </script>
+
+
+  
+  
+
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:site_name" content="不動産相場ナビ">
+  <meta property="og:title" content="取引事例レポート作成 | 不動産相場ナビ">
+  <meta property="og:description" content="市区町村を指定して取引事例レポートをプレビュー。仲介店の顧客説明資料に。">
+  <meta property="og:url" content="http://testserver/report/new">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="http://testserver/static/og-default.svg">
+  <meta name="twitter:image" content="http://testserver/static/og-default.svg">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="取引事例レポート作成 | 不動産相場ナビ">
+  <meta name="twitter:description" content="市区町村を指定して取引事例レポートをプレビュー。仲介店の顧客説明資料に。">
+
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/og-default.svg">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "http://testserver/#organization", "name": "不動産相場ナビ", "url": "http://testserver", "logo": "http://testserver/static/og-default.svg", "description": "国土交通省 不動産情報ライブラリの取引価格情報・地価公示データに基づき、全国の不動産相場を集計・公開する情報サービス。", "knowsAbout": ["不動産取引価格", "地価公示", "不動産相場", "土地価格"], "publishingPrinciples": "http://testserver/about"}, {"@type": "WebSite", "@id": "http://testserver/#website", "url": "http://testserver", "name": "不動産相場ナビ", "publisher": {"@id": "http://testserver/#organization"}, "inLanguage": "ja-JP", "potentialAction": {"@type": "SearchAction", "target": {"@type": "EntryPoint", "urlTemplate": "http://testserver/search?q={search_term_string}"}, "query-input": "required name=search_term_string"}}]}</script>
+
+  
+  <link rel="stylesheet" href="/static/tailwind.css?v=98e920cf">
+  <link rel="stylesheet" href="/static/site.css?v=8667f5e7">
+  <script src="/static/site.js?v=f648d059" defer></script>
+  
+</head>
+<body class="font-sans bg-slate-50 text-ink-900 min-h-screen flex flex-col has-mobile-nav">
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm" role="banner">
+    <div class="max-w-6xl mx-auto px-4 py-3">
+      <div class="flex items-center justify-between gap-3">
+        <a href="/" class="flex items-center gap-2 font-bold text-lg text-brand-700 hover:text-brand-600 shrink-0" aria-label="不動産相場ナビ トップ">
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white text-sm font-bold" aria-hidden="true">相</span>
+          <span class="text-base sm:text-lg whitespace-nowrap">不動産相場ナビ</span>
+        </a>
+
+        <form action="/search" method="get" class="flex-1 max-w-md mx-2 relative" id="global-search-wrap" role="search">
+          <div class="relative">
+            <label for="global-search" class="sr-only">市区町村を検索</label>
+            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input type="search" id="global-search" name="q" placeholder="市区町村・駅名で検索"
+                   autocomplete="off"
+                   class="w-full rounded-full border border-slate-200 bg-slate-50 pl-10 pr-4 py-2 text-sm focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100 transition">
+          </div>
+          <div id="search-results" class="search-dropdown hidden" role="listbox" aria-label="検索候補"></div>
+        </form>
+
+        <nav class="hidden md:flex items-center gap-1 text-sm shrink-0" aria-label="メインナビゲーション">
+          <a href="/rankings" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">ランキング</a>
+          <a href="/estimate" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">相場シミュレーター</a>
+          <a href="/news" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">ニュース</a>
+          <a href="/compare" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">比較</a>
+          <a href="/report/new" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">レポート</a>
+          <a href="/for-agents" class="ml-1 rounded-full bg-brand-600 px-4 py-2 text-white font-medium hover:bg-brand-700 transition">仲介店向け</a>
+        </nav>
+
+        <button id="mobile-menu-btn" class="md:hidden p-2 rounded-lg hover:bg-slate-100" aria-label="メニューを開く" aria-expanded="false">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+      </div>
+
+      <nav id="mobile-menu" class="hidden md:hidden pt-3 pb-1 flex flex-wrap gap-2 border-t border-slate-100 mt-3" aria-label="モバイルナビゲーション">
+        <a href="/rankings" class="px-3 py-1.5 rounded-lg text-sm text-slate-600 bg-slate-100">ランキング</a>
+        <a href="/estimate" class="px-3 py-1.5 rounded-lg text-sm text-slate-600 bg-slate-100">シミュレーター</a>
+        <a href="/news" class="px-3 py-1.5 rounded-lg text-sm text-slate-600 bg-slate-100">ニュース</a>
+        <a href="/compare" class="px-3 py-1.5 rounded-lg text-sm text-slate-600 bg-slate-100">エリア比較</a>
+        <a href="/report/new" class="px-3 py-1.5 rounded-lg text-sm text-slate-600 bg-slate-100">レポート作成</a>
+        <a href="/for-agents" class="px-3 py-1.5 rounded-lg text-sm text-white bg-brand-600">仲介店向け</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 pb-16 md:pb-0" id="main-content" role="main">
+    
+<section class="bg-white border-b border-slate-200">
+  <div class="max-w-3xl mx-auto px-4 py-10">
+    
+<nav class="text-sm text-slate-500 mb-4 flex flex-wrap items-center gap-1" aria-label="パンくず">
+  
+    
+      <a href="/" class="hover:text-brand-600 transition">トップ</a>
+      <span class="text-slate-300">/</span>
+    
+  
+    
+      <span class="text-ink-900 font-medium">レポート作成</span>
+    
+  
+</nav>
+
+    <h1 class="text-2xl md:text-3xl font-bold">取引事例レポートを作成</h1>
+    <p class="mt-2 text-slate-600">対象エリアを選ぶと、取引統計・事例・地価公示をまとめたレポートをプレビューし、PowerPoint / Word で出力できます。</p>
+  </div>
+</section>
+
+<section class="max-w-3xl mx-auto px-4 py-10">
+  <div class="rounded-2xl border border-slate-200 bg-white p-6 md:p-8 shadow-sm">
+    <label class="block text-sm font-medium text-slate-700 mb-2" for="report-search">対象エリア（市区町村）</label>
+    <div class="relative mb-4" id="report-search-wrap">
+      <input type="search" id="report-search" placeholder="例: 渋谷区、横浜市西区"
+             value=""
+             autocomplete="off"
+             class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100">
+      <div id="report-results" class="search-dropdown hidden" role="listbox" aria-label="市区町村の候補"></div>
+    </div>
+    <p class="text-sm text-slate-500">候補から市区町村を選ぶと、そのエリアのレポートページが開きます。種別（売主向け／買主向け／査定）・期間の切り替えと PowerPoint / Word 出力はレポートページで行えます。</p>
+  </div>
+
+  <div class="mt-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm text-slate-600">
+    <div class="rounded-xl bg-slate-100 p-4 flex flex-col items-center gap-2 text-center">
+      <svg class="w-6 h-6 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+      <span>四半期・年次の価格推移</span>
+    </div>
+    <div class="rounded-xl bg-slate-100 p-4 flex flex-col items-center gap-2 text-center">
+      <svg class="w-6 h-6 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+      <span>物件種別の内訳</span>
+    </div>
+    <div class="rounded-xl bg-slate-100 p-4 flex flex-col items-center gap-2 text-center">
+      <svg class="w-6 h-6 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+      <span>地価公示サマリー</span>
+    </div>
+    <div class="rounded-xl bg-slate-100 p-4 flex flex-col items-center gap-2 text-center">
+      <svg class="w-6 h-6 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+      <span>PowerPoint / Word 出力</span>
+    </div>
+  </div>
+</section>
+
+
+  </main>
+
+  <footer class="bg-ink-900 text-slate-300 text-sm mt-auto" role="contentinfo">
+    <div class="max-w-6xl mx-auto px-4 py-10">
+      <div class="grid sm:grid-cols-3 gap-8 mb-8">
+        <div>
+          <p class="font-bold text-white mb-3">不動産相場ナビ</p>
+          <p class="text-slate-400 leading-relaxed">国土交通省データに基づく地域別不動産取引価格の検索・分析サービス</p>
+        </div>
+        <nav aria-label="フッターナビゲーション">
+          <p class="font-medium text-white mb-3">機能</p>
+          <ul class="space-y-2 text-slate-400">
+            <li><a href="/" class="hover:text-white transition">エリア検索</a></li>
+            <li><a href="/estimate" class="hover:text-white transition">相場シミュレーター</a></li>
+            <li><a href="/rankings" class="hover:text-white transition">ランキング</a></li>
+            <li><a href="/news" class="hover:text-white transition">ニュース</a></li>
+            <li><a href="/compare" class="hover:text-white transition">エリア比較</a></li>
+            <li><a href="/search" class="hover:text-white transition">市区町村検索</a></li>
+            <li><a href="/report/new" class="hover:text-white transition">レポート作成</a></li>
+          </ul>
+        </nav>
+        <div>
+          <p class="font-medium text-white mb-3">データ出典</p>
+          <p class="text-slate-400">
+            <a href="https://www.reinfolib.mlit.go.jp/" rel="noopener noreferrer" class="hover:text-white transition">
+              国土交通省 不動産情報ライブラリ
+            </a><br>
+            （取引価格情報・地価公示）
+          </p>
+          <p class="mt-3 space-y-1">
+            <a href="/about" class="block text-slate-400 hover:text-white transition">データについて（出典・調査方法）</a>
+            <a href="/privacy" class="block text-slate-400 hover:text-white transition">プライバシーポリシー</a>
+            <a href="/contact" class="block text-slate-400 hover:text-white transition">お問い合わせ</a>
+          </p>
+        </div>
+      </div>
+      
+      <nav aria-label="都道府県から探す" class="border-t border-slate-700 pt-6 mb-6">
+        <p class="font-medium text-white mb-3">都道府県から不動産相場を探す</p>
+        <ul class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-x-4 gap-y-2 text-slate-400">
+          
+          <li><a href="/price/hokkaido" class="hover:text-white transition">北海道</a></li>
+          
+          <li><a href="/price/aomori" class="hover:text-white transition">青森県</a></li>
+          
+          <li><a href="/price/iwate" class="hover:text-white transition">岩手県</a></li>
+          
+          <li><a href="/price/miyagi" class="hover:text-white transition">宮城県</a></li>
+          
+          <li><a href="/price/akita" class="hover:text-white transition">秋田県</a></li>
+          
+          <li><a href="/price/yamagata" class="hover:text-white transition">山形県</a></li>
+          
+          <li><a href="/price/fukushima" class="hover:text-white transition">福島県</a></li>
+          
+          <li><a href="/price/ibaraki" class="hover:text-white transition">茨城県</a></li>
+          
+          <li><a href="/price/tochigi" class="hover:text-white transition">栃木県</a></li>
+          
+          <li><a href="/price/gunma" class="hover:text-white transition">群馬県</a></li>
+          
+          <li><a href="/price/saitama" class="hover:text-white transition">埼玉県</a></li>
+          
+          <li><a href="/price/chiba" class="hover:text-white transition">千葉県</a></li>
+          
+          <li><a href="/price/tokyo" class="hover:text-white transition">東京都</a></li>
+          
+          <li><a href="/price/kanagawa" class="hover:text-white transition">神奈川県</a></li>
+          
+          <li><a href="/price/niigata" class="hover:text-white transition">新潟県</a></li>
+          
+          <li><a href="/price/toyama" class="hover:text-white transition">富山県</a></li>
+          
+          <li><a href="/price/ishikawa" class="hover:text-white transition">石川県</a></li>
+          
+          <li><a href="/price/fukui" class="hover:text-white transition">福井県</a></li>
+          
+          <li><a href="/price/yamanashi" class="hover:text-white transition">山梨県</a></li>
+          
+          <li><a href="/price/nagano" class="hover:text-white transition">長野県</a></li>
+          
+          <li><a href="/price/gifu" class="hover:text-white transition">岐阜県</a></li>
+          
+          <li><a href="/price/shizuoka" class="hover:text-white transition">静岡県</a></li>
+          
+          <li><a href="/price/aichi" class="hover:text-white transition">愛知県</a></li>
+          
+          <li><a href="/price/mie" class="hover:text-white transition">三重県</a></li>
+          
+          <li><a href="/price/shiga" class="hover:text-white transition">滋賀県</a></li>
+          
+          <li><a href="/price/kyoto" class="hover:text-white transition">京都府</a></li>
+          
+          <li><a href="/price/osaka" class="hover:text-white transition">大阪府</a></li>
+          
+          <li><a href="/price/hyogo" class="hover:text-white transition">兵庫県</a></li>
+          
+          <li><a href="/price/nara" class="hover:text-white transition">奈良県</a></li>
+          
+          <li><a href="/price/wakayama" class="hover:text-white transition">和歌山県</a></li>
+          
+          <li><a href="/price/tottori" class="hover:text-white transition">鳥取県</a></li>
+          
+          <li><a href="/price/shimane" class="hover:text-white transition">島根県</a></li>
+          
+          <li><a href="/price/okayama" class="hover:text-white transition">岡山県</a></li>
+          
+          <li><a href="/price/hiroshima" class="hover:text-white transition">広島県</a></li>
+          
+          <li><a href="/price/yamaguchi" class="hover:text-white transition">山口県</a></li>
+          
+          <li><a href="/price/tokushima" class="hover:text-white transition">徳島県</a></li>
+          
+          <li><a href="/price/kagawa" class="hover:text-white transition">香川県</a></li>
+          
+          <li><a href="/price/ehime" class="hover:text-white transition">愛媛県</a></li>
+          
+          <li><a href="/price/kochi" class="hover:text-white transition">高知県</a></li>
+          
+          <li><a href="/price/fukuoka" class="hover:text-white transition">福岡県</a></li>
+          
+          <li><a href="/price/saga" class="hover:text-white transition">佐賀県</a></li>
+          
+          <li><a href="/price/nagasaki" class="hover:text-white transition">長崎県</a></li>
+          
+          <li><a href="/price/kumamoto" class="hover:text-white transition">熊本県</a></li>
+          
+          <li><a href="/price/oita" class="hover:text-white transition">大分県</a></li>
+          
+          <li><a href="/price/miyazaki" class="hover:text-white transition">宮崎県</a></li>
+          
+          <li><a href="/price/kagoshima" class="hover:text-white transition">鹿児島県</a></li>
+          
+          <li><a href="/price/okinawa" class="hover:text-white transition">沖縄県</a></li>
+          
+        </ul>
+      </nav>
+      
+      <p class="text-slate-500 text-xs border-t border-slate-700 pt-6">© 不動産相場ナビ — 掲載情報は国土交通省の公開データに基づく参考値です。売買の判断は専門家にご相談ください。</p>
+    </div>
+  </footer>
+
+  <nav class="mobile-bottom-nav md:hidden" aria-label="モバイル下部ナビ">
+    <a href="/" class="mobile-nav-item" data-nav="home">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+      <span>ホーム</span>
+    </a>
+    <a href="/search" class="mobile-nav-item" data-nav="search">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+      <span>検索</span>
+    </a>
+    <a href="/rankings" class="mobile-nav-item" data-nav="rankings">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+      <span>ランキング</span>
+    </a>
+    <a href="/news" class="mobile-nav-item" data-nav="news">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"/></svg>
+      <span>ニュース</span>
+    </a>
+    <a href="/compare" class="mobile-nav-item" data-nav="compare">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+      <span>比較</span>
+    </a>
+  </nav>
+</body>
+</html>
