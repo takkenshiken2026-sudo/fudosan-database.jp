@@ -39,6 +39,11 @@ table td {
   overflow-y: auto;
 }
 
+/* トップの検索窓: 直後の「全国の推移」などのカード列（同じ z-10）より手前に候補を出す */
+.z-10:has(#hero-search-wrap) {
+  z-index: 20;
+}
+
 .search-result-item {
   display: flex;
   align-items: center;

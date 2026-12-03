@@ -79,6 +79,17 @@ python3 tools/check_static_site.py public_site
 git checkout -- seo/                                    # ビルドが seo/sitemap.xml を書き換えるため
 ```
 
+### 本番 DB なしでの部分公開（検索データ）
+
+全ページの再ビルドを待たずに検索窓を本番で動かすため、公開中の HTML に埋め込まれた
+値から `/data/search/` を作れます（次回の全ページ再ビルドで DB 由来の同じ形式に置き換わります）。
+
+```bash
+git clone --filter=blob:none --no-checkout --depth 1 --branch gh-pages <リポジトリURL> gp
+(cd gp && git sparse-checkout set --no-cone '/price/*/*/index.html' '/price/*/*/area/*/index.html' '/station/*/index.html' && git checkout)
+python3 tools/build_search_index_from_site.py gp       # gp/data/search/ に書き出す
+```
+
 ### GSC 用 GitHub Secrets
 
 リポジトリ Settings → Secrets → Actions に登録:
