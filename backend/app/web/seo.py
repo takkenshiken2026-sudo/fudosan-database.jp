@@ -233,7 +233,7 @@ def seo_district(
     pref_url = absolute_url(base, f"/price/{pref_slug}")
     muni_url = absolute_url(base, f"/price/{pref_slug}/{muni_slug}")
     price_text = (
-        f"平均取引価格{_format_man(recent_avg_price)}、" if recent_avg_price else ""
+        f"中古マンション中央値{_format_man(recent_avg_price)}、" if recent_avg_price else ""
     )
     seo = SeoMeta(
         page_title=f"{pref_name}{muni_name}{district_name}の不動産取引価格 | {SITE_NAME}",
@@ -284,7 +284,7 @@ def seo_municipality(
     url = absolute_url(base, path)
     pref_url = absolute_url(base, f"/price/{pref_slug}")
     price_text = (
-        f"平均取引価格{_format_man(recent_avg_price)}、" if recent_avg_price else ""
+        f"中古マンション中央値{_format_man(recent_avg_price)}、" if recent_avg_price else ""
     )
     land_text = ""
     if land_avg_unit_price:

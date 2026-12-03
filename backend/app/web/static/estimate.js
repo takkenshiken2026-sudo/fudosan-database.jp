@@ -649,9 +649,11 @@
     updateResults();
   }
 
+  var TX_LOADING = {};
   function loadTx(pref) {
     if (TX[pref]) return Promise.resolve(TX[pref]);
-    return fetch("/static/estimate-tx/" + pref + ".json")
+    if (TX_LOADING[pref]) return TX_LOADING[pref];
+    return (TX_LOADING[pref] = fetch("/static/estimate-tx/" + pref + ".json")
       .then(function (r) {
         return r.ok ? r.json() : {};
       })
@@ -662,7 +664,7 @@
       .catch(function () {
         TX[pref] = {};
         return {};
-      });
+      }));
   }
 
   function onPref() {
@@ -709,6 +711,24 @@
     fillTypes();
     fillDistricts();
     updateResults();
+    if (typeof gtag === "function") gtag("event", "estimate_area_select", { area: sel.pref + "/" + sel.muni });
+  }
+
+  // 市区町村ページの「相場を試算する」から来たとき（?pref=&muni=）は、そのエリアを選んだ状態で開く
+  function preselectFromUrl() {
+    var q = new URLSearchParams(location.search);
+    var pref = q.get("pref");
+    var muni = q.get("muni");
+    if (!pref || !$("pref").querySelector('option[value="' + CSS.escape(pref) + '"]')) return;
+    $("pref").value = pref;
+    onPref();
+    if (!muni) return;
+    loadTx(pref).then(function () {
+      if ($("muni").querySelector('option[value="' + CSS.escape(muni) + '"]')) {
+        $("muni").value = muni;
+        onMuni();
+      }
+    });
   }
 
   function init() {
@@ -727,6 +747,7 @@
       e.preventDefault();
       updateResults();
     });
+    preselectFromUrl();
   }
 
   document.addEventListener("DOMContentLoaded", function () {

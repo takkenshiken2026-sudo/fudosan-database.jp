@@ -89,6 +89,41 @@
     });
   };
 
+  // 種別ごとの㎡単価の推移（中古マンション・土地）。種別を混ぜた平均価格は、構成比の変化で
+  // 上下して相場の動きを表さないため使わない。
+  function typeUnitChart(canvasId, labels, rows, title) {
+    const toMan = (v) => (v == null ? null : Math.round(v / 1000) / 10);
+    const mansion = rows.map((r) => toMan(r.mansion_unit_price));
+    const land = rows.map((r) => toMan(r.land_unit_price));
+    const datasets = [];
+    if (mansion.some((v) => v != null)) {
+      datasets.push({ label: "中古マンション ㎡単価", data: mansion, borderColor: BRAND, backgroundColor: "rgba(2, 132, 199, 0.1)", fill: false, tension: 0.25, pointRadius: 3, spanGaps: true });
+    }
+    if (land.some((v) => v != null)) {
+      datasets.push({ label: "土地 ㎡単価", data: land, borderColor: "#f59e0b", backgroundColor: "rgba(245, 158, 11, 0.1)", fill: false, tension: 0.25, pointRadius: 3, spanGaps: true });
+    }
+    if (!datasets.length) return;
+    createChart(canvasId, {
+      type: "line",
+      data: { labels, datasets },
+      options: {
+        ...baseOptions("万円/㎡"),
+        plugins: {
+          ...baseOptions().plugins,
+          title: { display: true, text: title, font: { size: 14, weight: "600" } },
+          tooltip: {
+            callbacks: {
+              label(ctx) {
+                const v = ctx.parsed.y;
+                return v != null ? `${ctx.dataset.label}: ${v.toFixed(1)}万円/㎡` : `${ctx.dataset.label}: —`;
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
   window.initMunicipalityCharts = function (data) {
     const quarterly = data.quarterly_chart || [];
     const yearly = data.yearly_stats || [];
@@ -123,68 +158,7 @@
         },
       });
 
-      createChart("chart-quarterly-price", {
-        type: "line",
-        data: {
-          labels: qLabels,
-          datasets: [
-            {
-              label: "平均取引価格",
-              data: quarterly.map((r) => toManYen(r.trade_price_avg)),
-              borderColor: BRAND,
-              backgroundColor: "rgba(2, 132, 199, 0.1)",
-              fill: true,
-              tension: 0.3,
-              pointRadius: 2,
-              yAxisID: "y",
-            },
-            {
-              label: "㎡単価",
-              data: quarterly.map((r) => r.unit_price_avg),
-              borderColor: "#f59e0b",
-              backgroundColor: "rgba(245, 158, 11, 0.08)",
-              fill: false,
-              tension: 0.3,
-              pointRadius: 2,
-              yAxisID: "y1",
-            },
-          ],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          interaction: { mode: "index", intersect: false },
-          plugins: {
-            legend: { position: "top" },
-            title: { display: true, text: "四半期別 価格推移", font: { size: 14, weight: "600" } },
-            tooltip: {
-              callbacks: {
-                label(ctx) {
-                  if (ctx.datasetIndex === 0) {
-                    const v = ctx.parsed.y;
-                    return v != null ? `平均: ${v.toLocaleString()}万円` : "平均: —";
-                  }
-                  const v = ctx.parsed.y;
-                  return v != null ? `㎡単価: ${Math.round(v).toLocaleString()}円` : "㎡単価: —";
-                },
-              },
-            },
-          },
-          scales: {
-            x: { grid: { color: GRID }, ticks: { maxRotation: 45, font: { size: 11 } } },
-            y: {
-              position: "left",
-              title: { display: true, text: "万円" },
-              grid: { color: GRID },
-            },
-            y1: {
-              position: "right",
-              title: { display: true, text: "円/㎡" },
-              grid: { drawOnChartArea: false },
-            },
-          },
-        },
-      });
+      typeUnitChart("chart-quarterly-price", qLabels, quarterly, "四半期別 ㎡単価（種別ごと）");
     }
 
     if (yearly.length) {
@@ -214,62 +188,7 @@
         },
       });
 
-      createChart("chart-yearly-price", {
-        type: "line",
-        data: {
-          labels: yLabels,
-          datasets: [
-            {
-              label: "年平均取引価格",
-              data: yearly.map((r) => toManYen(r.trade_price_avg)),
-              borderColor: BRAND,
-              backgroundColor: "rgba(2, 132, 199, 0.12)",
-              fill: true,
-              tension: 0.25,
-              pointRadius: 3,
-            },
-            {
-              label: "年間㎡単価",
-              data: yearly.map((r) => r.unit_price_avg),
-              borderColor: "#10b981",
-              backgroundColor: "rgba(16, 185, 129, 0.08)",
-              fill: false,
-              tension: 0.25,
-              pointRadius: 3,
-              yAxisID: "y1",
-            },
-          ],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { position: "top" },
-            title: { display: true, text: "年次 価格推移", font: { size: 14, weight: "600" } },
-            tooltip: {
-              callbacks: {
-                label(ctx) {
-                  if (ctx.datasetIndex === 0) {
-                    const v = ctx.parsed.y;
-                    return v != null ? `平均: ${v.toLocaleString()}万円` : "平均: —";
-                  }
-                  const v = ctx.parsed.y;
-                  return v != null ? `㎡単価: ${Math.round(v).toLocaleString()}円` : "㎡単価: —";
-                },
-              },
-            },
-          },
-          scales: {
-            x: { grid: { color: GRID } },
-            y: { position: "left", title: { display: true, text: "万円" }, grid: { color: GRID } },
-            y1: {
-              position: "right",
-              title: { display: true, text: "円/㎡" },
-              grid: { drawOnChartArea: false },
-            },
-          },
-        },
-      });
+      typeUnitChart("chart-yearly-price", yLabels, yearly, "年次 ㎡単価の推移（種別ごと）");
     }
 
     if (propertyDisplay.length) {
@@ -460,30 +379,7 @@
         },
       });
 
-      createChart("chart-pref-yearly-price", {
-        type: "line",
-        data: {
-          labels: yearly.map(yearLabel),
-          datasets: [
-            {
-              label: "平均取引価格",
-              data: yearly.map((r) => toManYen(r.trade_price_avg)),
-              borderColor: "#f59e0b",
-              backgroundColor: "rgba(245, 158, 11, 0.12)",
-              fill: true,
-              tension: 0.25,
-              pointRadius: 3,
-            },
-          ],
-        },
-        options: {
-          ...baseOptions("万円"),
-          plugins: {
-            ...baseOptions().plugins,
-            title: { display: true, text: "県全体の年平均取引価格", font: { size: 14, weight: "600" } },
-          },
-        },
-      });
+      typeUnitChart("chart-pref-yearly-price", yearly.map(yearLabel), yearly, "県全体の㎡単価の推移（種別ごと）");
     }
 
     if (top.length) {
@@ -656,38 +552,7 @@
         },
       });
 
-      createChart("chart-home-price", {
-        type: "line",
-        data: {
-          labels,
-          datasets: [
-            {
-              label: "全国平均取引価格",
-              data: yearly.map((r) => toManYen(r.trade_price_avg)),
-              borderColor: "#f59e0b",
-              backgroundColor: "rgba(245, 158, 11, 0.12)",
-              fill: true,
-              tension: 0.25,
-              pointRadius: 3,
-            },
-          ],
-        },
-        options: {
-          ...baseOptions("万円"),
-          plugins: {
-            ...baseOptions().plugins,
-            title: { display: true, text: "全国の年平均取引価格", font: { size: 14, weight: "600" } },
-            tooltip: {
-              callbacks: {
-                label(ctx) {
-                  const v = ctx.parsed.y;
-                  return v != null ? `平均: ${v.toLocaleString()}万円` : "平均: —";
-                },
-              },
-            },
-          },
-        },
-      });
+      typeUnitChart("chart-home-price", labels, yearly, "全国の㎡単価の推移（種別ごと）");
     }
 
     if (landYearly.length) {
@@ -1017,63 +882,43 @@
       },
     });
 
-    createChart("chart-district-price", {
-      type: "line",
-      data: {
-        labels,
-        datasets: [
-          {
-            label: "この地区",
-            data: yearly.map((r) => toManYen(r.trade_price_avg)),
-            borderColor: "#f59e0b",
-            backgroundColor: "rgba(245, 158, 11, 0.12)",
-            fill: true,
-            tension: 0.25,
-            pointRadius: 3,
+    // 中古マンションの㎡単価で地区と市区町村全体を比べる（種別を混ぜた平均価格は使わない）
+    {
+      const toMan = (v) => (v == null ? null : Math.round(v / 1000) / 10);
+      const muniRows = data.municipality_yearly_stats || [];
+      const muniByYear = Object.fromEntries(muniRows.map((r) => [r.trade_year, r]));
+      const dist = yearly.map((r) => toMan(r.mansion_unit_price));
+      const muni = yearly.map((r) => toMan(muniByYear[r.trade_year]?.mansion_unit_price));
+      if (dist.some((v) => v != null)) {
+        createChart("chart-district-price", {
+          type: "line",
+          data: {
+            labels,
+            datasets: [
+              { label: "この地区", data: dist, borderColor: "#f59e0b", backgroundColor: "rgba(245, 158, 11, 0.12)", fill: false, tension: 0.25, pointRadius: 3, spanGaps: true },
+              { label: "市区町村全体", data: muni, borderColor: BRAND, borderDash: [6, 4], fill: false, tension: 0.25, pointRadius: 2, spanGaps: true },
+            ],
           },
-          ...(data.municipality_yearly_stats || []).length
-            ? [
-                {
-                  label: "市区町村平均",
-                  data: labels.map((label) => {
-                    const year = parseInt(label, 10);
-                    const row = (data.municipality_yearly_stats || []).find(
-                      (r) => r.trade_year === year
-                    );
-                    return row ? toManYen(row.trade_price_avg) : null;
-                  }),
-                  borderColor: BRAND,
-                  borderDash: [6, 4],
-                  backgroundColor: "rgba(2, 132, 199, 0.05)",
-                  fill: false,
-                  tension: 0.25,
-                  pointRadius: 2,
+          options: {
+            ...baseOptions("万円/㎡"),
+            plugins: {
+              ...baseOptions().plugins,
+              title: { display: true, text: "中古マンション ㎡単価（市区町村全体との比較）", font: { size: 14, weight: "600" } },
+              tooltip: {
+                callbacks: {
+                  label(ctx) {
+                    const v = ctx.parsed.y;
+                    return v != null ? `${ctx.dataset.label}: ${v.toFixed(1)}万円/㎡` : `${ctx.dataset.label}: —`;
+                  },
                 },
-              ]
-            : [],
-        ],
-      },
-      options: {
-        ...baseOptions("万円"),
-        plugins: {
-          ...baseOptions().plugins,
-          title: {
-            display: true,
-            text: "年平均取引価格（市区町村比較）",
-            font: { size: 14, weight: "600" },
-          },
-          tooltip: {
-            callbacks: {
-              label(ctx) {
-                const v = ctx.parsed.y;
-                return v != null
-                  ? `${ctx.dataset.label}: ${v.toLocaleString()}万円`
-                  : `${ctx.dataset.label}: —`;
               },
             },
           },
-        },
-      },
-    });
+        });
+      } else {
+        typeUnitChart("chart-district-price", labels, yearly, "この地区の㎡単価の推移");
+      }
+    }
+
   };
 })();

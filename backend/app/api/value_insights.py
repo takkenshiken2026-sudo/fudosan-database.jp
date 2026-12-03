@@ -142,7 +142,12 @@ def get_similar_municipalities(
             MunicipalityPageMeta.recent_avg_price.isnot(None),
         )
     ).all()
-    if not rows or not recent_avg_price:
+    # 価格の近さは、種別を混ぜた平均ではなく中古マンション中央値で比べる
+    from app.reinfolib.market_summary import mansion_median_map
+
+    medians = mansion_median_map(db)
+    target_price = medians.get(municipality_code)
+    if not rows or not target_price:
         return []
 
     target_vacancy = estat.vacancy_pct if estat else None
@@ -150,15 +155,15 @@ def get_similar_municipalities(
 
     scored: list[tuple[float, list[str], object]] = []
     for row in rows:
-        price = float(row[4] or 0)
+        price = float(medians.get(row[0]) or 0)
         if price <= 0:
             continue
-        price_dist = abs(math.log(price) - math.log(recent_avg_price))
+        price_dist = abs(math.log(price) - math.log(target_price))
         score = price_dist * 0.55
         reasons: list[str] = []
-        price_gap = (price - recent_avg_price) / recent_avg_price * 100
+        price_gap = (price - target_price) / target_price * 100
         if abs(price_gap) < 15:
-            reasons.append(f"平均価格が近い（{price_gap:+.0f}%）")
+            reasons.append(f"マンション価格が近い（{price_gap:+.0f}%）")
         elif abs(price_gap) < 30:
             reasons.append(f"価格帯が近い（{price_gap:+.0f}%）")
 
@@ -185,6 +190,7 @@ def get_similar_municipalities(
                 slug=row[2],
                 total_transactions=int(row[3] or 0),
                 recent_avg_price=row[4],
+                median_price=medians.get(row[0]),
                 latest_year=row[5],
                 latest_quarter=row[6],
                 similarity_score=round(similarity, 1),

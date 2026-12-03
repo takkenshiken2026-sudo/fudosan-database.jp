@@ -206,7 +206,12 @@ def summarize(rows: Iterable[_Row], end_idx: int) -> TypeMarketSummary:
     )
 
 
-def _query_rows(db: Session, end_idx: int, municipality_code: Optional[str] = None):
+def _query_rows(
+    db: Session,
+    end_idx: int,
+    municipality_code: Optional[str] = None,
+    district_code: Optional[str] = None,
+):
     start_idx = end_idx - max(WINDOW_QUARTERS, YOY_QUARTERS * 2) + 1
     sy, _ = quarter_from_index(start_idx)
     ey, _ = quarter_from_index(end_idx)
@@ -226,6 +231,8 @@ def _query_rows(db: Session, end_idx: int, municipality_code: Optional[str] = No
     )
     if municipality_code:
         q = q.where(TradeTransaction.municipality_code == municipality_code)
+    if district_code:
+        q = q.where(TradeTransaction.district_code == district_code)
     for code, ptype, y, qq, price, area, unit in db.execute(q):
         kind = classify(ptype)
         if not kind or not y or not qq:
@@ -260,6 +267,19 @@ def get_type_summary(db: Session, municipality_code: str) -> Optional[TypeMarket
     return summarize(rows, end_idx)
 
 
+def get_district_type_summary(
+    db: Session, municipality_code: str, district_code: str
+) -> Optional[TypeMarketSummary]:
+    ct = complete_through(db)
+    if not ct:
+        return None
+    end_idx = quarter_index(*ct)
+    rows = [r for _, r in _query_rows(db, end_idx, municipality_code, district_code)]
+    if not rows:
+        return None
+    return summarize(rows, end_idx)
+
+
 _all_cache: dict[str, tuple[float, dict[str, TypeMarketSummary], dict[str, TypeMarketSummary]]] = {}
 
 
@@ -286,3 +306,85 @@ def get_all_type_summaries(
     prefs = {code: summarize(rows, end_idx) for code, rows in by_pref.items()}
     _all_cache["v"] = (time.time(), munis, prefs)
     return munis, prefs
+
+
+def mansion_median_map(db: Session) -> dict[str, float]:
+    """市区町村コード → 中古マンション取引価格の中央値（一覧表示用）。"""
+    munis, _ = get_all_type_summaries(db)
+    return {code: ts.mansion.median_price for code, ts in munis.items() if ts.mansion}
+
+
+def fill_median_prices(db: Session, items: list) -> list:
+    """一覧の各要素（code を持つ）に median_price を入れる。"""
+    medians = mansion_median_map(db)
+    for item in items:
+        item.median_price = medians.get(item.code)
+    return items
+
+
+# --- 種別ごとの㎡単価の推移（グラフ用） ---------------------------------------------
+# 集計表（municipality_trade_stats）は種別ごとの合計しか持たないため中央値は出せない。
+# 推移グラフは「種別を混ぜた平均価格」をやめ、種別ごとの㎡単価（加重平均）を使う。
+#   中古マンション: 取引価格の合計 ÷ 面積の合計
+#   土地: ㎡単価の件数加重平均
+
+
+def _acc_type_units(parts):
+    """parts: (year, quarter, property_type, count, price_sum, unit_wsum, area_wsum) の列。
+
+    戻り値: {(year, quarter): {"mansion": [price, area], "land": [unit_wsum, n]}}
+    """
+    acc: dict = {}
+    for y, q, ptype, count, price_sum, unit_wsum, area_wsum in parts:
+        kind = classify(ptype)
+        if kind not in ("mansion", "land") or not count:
+            continue
+        b = acc.setdefault((int(y), int(q)), {"mansion": [0.0, 0.0], "land": [0.0, 0]})
+        if kind == "mansion" and price_sum and area_wsum:
+            b["mansion"][0] += float(price_sum)
+            b["mansion"][1] += float(area_wsum)
+        elif kind == "land" and unit_wsum:
+            b["land"][0] += float(unit_wsum)
+            b["land"][1] += int(count)
+    return acc
+
+
+def _ratio(pair):
+    return pair[0] / pair[1] if pair[1] else None
+
+
+def attach_type_unit_prices(parts, yearly: list, quarterly: Optional[list] = None) -> None:
+    acc = _acc_type_units(parts)
+    if quarterly:
+        for row in quarterly:
+            b = acc.get((row.trade_year, row.trade_quarter))
+            if b:
+                row.mansion_unit_price = _ratio(b["mansion"])
+                row.land_unit_price = _ratio(b["land"])
+    by_year: dict = {}
+    for (y, _q), b in acc.items():
+        yb = by_year.setdefault(y, {"mansion": [0.0, 0.0], "land": [0.0, 0]})
+        for k in ("mansion", "land"):
+            yb[k][0] += b[k][0]
+            yb[k][1] += b[k][1]
+    for row in yearly:
+        b = by_year.get(row.trade_year)
+        if b:
+            row.mansion_unit_price = _ratio(b["mansion"])
+            row.land_unit_price = _ratio(b["land"])
+
+
+def stat_row_parts(rows):
+    """MunicipalityTradeStat の行を attach_type_unit_prices 用に変換する。"""
+    for r in rows:
+        count = r.transaction_count or 0
+        price_sum = r.trade_price_sum or ((r.trade_price_avg or 0) * count)
+        yield (
+            r.trade_year,
+            r.trade_quarter,
+            r.property_type,
+            count,
+            price_sum,
+            (r.unit_price_avg or 0) * count,
+            (r.area_avg or 0) * count,
+        )

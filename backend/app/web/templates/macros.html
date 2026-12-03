@@ -21,6 +21,61 @@
 </div>
 {% endmacro %}
 
+{# 変化率の表示を全ページで統一: 上昇は赤▲・下落は青▼（国内の不動産・株価の慣行） #}
+{% macro change_badge(value, size='sm') %}
+{%- if value is none -%}<span class="text-slate-400">—</span>
+{%- elif value >= 0 -%}<span class="font-semibold tabular-nums text-rose-600 {{ 'text-lg' if size == 'lg' else '' }}">▲{{ "%.1f"|format(value) }}%</span>
+{%- else -%}<span class="font-semibold tabular-nums text-sky-700 {{ 'text-lg' if size == 'lg' else '' }}">▼{{ "%.1f"|format(-value) }}%</span>
+{%- endif -%}
+{% endmacro %}
+
+{# 相場カード（種別ごとの中央値・前年比）。ts: TypeMarketSummary, land: LandPriceSummary #}
+{% macro market_cards(ts, land, show_land=true) %}
+<div class="grid grid-cols-2 {{ 'lg:grid-cols-4' if show_land else 'lg:grid-cols-3' }} gap-3">
+  {% set m = ts.mansion if ts else none %}
+  {% set l = ts.land if ts else none %}
+  {% set h = ts.house if ts else none %}
+  <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div class="text-xs sm:text-sm text-slate-500">中古マンション</div>
+    <div class="mt-1 text-xl sm:text-2xl font-bold text-brand-700 tabular-nums">{{ format_man_yen(m.median_price) if m else '—' }}</div>
+    <div class="mt-1 text-xs text-slate-500 tabular-nums">{% if m and m.median_unit_price %}{{ format_man_per_sqm(m.median_unit_price) }}{% elif not m %}取引が少なく算出なし{% endif %}</div>
+    {% if m %}<div class="mt-1 text-xs text-slate-500">前年比 {{ change_badge(m.yoy_pct) }}</div>{% endif %}
+  </div>
+  <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div class="text-xs sm:text-sm text-slate-500">土地（坪単価）</div>
+    <div class="mt-1 text-xl sm:text-2xl font-bold text-brand-700 tabular-nums">{{ format_man_per_tsubo(l.median_tsubo_price) if l and l.median_tsubo_price else '—' }}</div>
+    <div class="mt-1 text-xs text-slate-500 tabular-nums">{% if l and l.median_unit_price %}{{ format_man_per_sqm(l.median_unit_price) }}{% elif not l %}取引が少なく算出なし{% endif %}</div>
+    {% if l %}<div class="mt-1 text-xs text-slate-500">前年比 {{ change_badge(l.yoy_pct) }}</div>{% endif %}
+  </div>
+  <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div class="text-xs sm:text-sm text-slate-500">戸建（土地と建物）</div>
+    <div class="mt-1 text-xl sm:text-2xl font-bold text-brand-700 tabular-nums">{{ format_man_yen(h.median_price) if h else '—' }}</div>
+    <div class="mt-1 text-xs text-slate-500">{% if h %}{{ format_count(h.count) }}件の中央値{% else %}取引が少なく算出なし{% endif %}</div>
+    {% if h %}<div class="mt-1 text-xs text-slate-500">前年比 {{ change_badge(h.yoy_pct) }}</div>{% endif %}
+  </div>
+  {% if show_land %}
+  <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    {% if land and land.point_count > 0 %}
+    <div class="text-xs sm:text-sm text-slate-500">地価公示（{{ land.latest_year }}年）</div>
+    <div class="mt-1 text-xl sm:text-2xl font-bold text-brand-700 tabular-nums">{{ format_man_per_tsubo(land.avg_unit_price * 3.305785) }}</div>
+    <div class="mt-1 text-xs text-slate-500 tabular-nums">{{ format_man_per_sqm(land.avg_unit_price) }}・{{ format_count(land.point_count) }}地点の平均</div>
+    <div class="mt-1 text-xs text-slate-500">前年比 {{ change_badge(land.yoy_change_avg) }}</div>
+    {% else %}
+    <div class="text-xs sm:text-sm text-slate-500">地価公示</div>
+    <div class="mt-1 text-xl sm:text-2xl font-bold text-slate-400">—</div>
+    <div class="mt-1 text-xs text-slate-500">調査地点なし</div>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% if ts %}
+<p class="mt-2 text-xs text-slate-500 leading-relaxed">
+  価格は {{ ts.period_label }} の取引価格の中央値（外れ値の影響を受けにくい真ん中の値）。
+  前年比は直近1年とその前の1年の比較（マンション・土地は㎡単価、戸建は価格）で、件数が少ない場合は「—」です。
+</p>
+{% endif %}
+{% endmacro %}
+
 {# Section heading #}
 {% macro section_title(title, desc='') %}
 <div class="mb-6">
@@ -54,7 +109,7 @@
     <td class="px-3 py-1.5 text-slate-500 hidden sm:table-cell">{{ item.prefecture_name }}</td>
     {% endif %}
     <td class="px-3 py-1.5 text-right tabular-nums">{{ format_count(item.total_transactions) }}</td>
-    <td class="px-3 py-1.5 text-right tabular-nums font-medium text-brand-700">{{ format_man_yen(item.recent_avg_price) }}</td>
+    <td class="px-3 py-1.5 text-right tabular-nums font-medium text-brand-700">{{ format_man_yen(item.median_price) }}</td>
     <td class="px-3 py-1.5 text-right hidden md:table-cell">
       <span class="text-xs text-brand-600 opacity-0 group-hover:opacity-100 transition">詳細 →</span>
     </td>
@@ -63,7 +118,7 @@
 </tbody>
 {% endmacro %}
 
-{# Municipality price ranking (平均・前年比) #}
+{# Municipality price ranking (マンション中央値・前年比) #}
 {% macro ranking_price_rows(items) %}
 <tbody class="divide-y divide-slate-100">
   {% for item in items %}
@@ -76,15 +131,9 @@
       <span class="block text-xs text-slate-400 sm:hidden">{{ item.prefecture_name }}</span>
     </td>
     <td class="px-3 py-1.5 text-slate-500 hidden sm:table-cell">{{ item.prefecture_name }}</td>
-    <td class="px-3 py-1.5 text-right tabular-nums text-brand-700 font-medium">{{ format_man_yen(item.recent_avg_price) }}</td>
+    <td class="px-3 py-1.5 text-right tabular-nums text-brand-700 font-medium">{{ format_man_yen(item.median_price) }}</td>
     <td class="px-3 py-1.5 text-right tabular-nums">
-      {% if item.yoy_price_change_pct is not none %}
-      <span class="{% if item.yoy_price_change_pct >= 0 %}text-red-600{% else %}text-blue-600{% endif %}">
-        {{ "%+.1f"|format(item.yoy_price_change_pct) }}%
-      </span>
-      {% else %}
-      <span class="text-slate-400">—</span>
-      {% endif %}
+      {{ change_badge(item.yoy_price_change_pct) }}
     </td>
     <td class="px-3 py-1.5 text-right tabular-nums hidden md:table-cell">{{ format_count(item.total_transactions) }}</td>
   </tr>
@@ -105,16 +154,10 @@
       <span class="block text-xs text-slate-400 sm:hidden">{{ item.prefecture_name }}</span>
     </td>
     <td class="px-3 py-1.5 text-slate-500 hidden sm:table-cell">{{ item.prefecture_name }}</td>
-    <td class="px-3 py-1.5 text-right tabular-nums text-brand-700">{{ format_man_yen(item.recent_avg_price) }}</td>
+    <td class="px-3 py-1.5 text-right tabular-nums text-brand-700">{{ format_man_yen(item.median_price) }}</td>
     <td class="px-3 py-1.5 text-right tabular-nums font-medium">
       {% set yoy = item.yoy_price_change_pct if item.yoy_price_change_pct is not none else item.metric_value %}
-      {% if yoy is not none %}
-      <span class="{% if yoy >= 0 %}text-red-600{% else %}text-blue-600{% endif %}">
-        {{ "%+.1f"|format(yoy) }}%
-      </span>
-      {% else %}
-      <span class="text-slate-400">—</span>
-      {% endif %}
+      {{ change_badge(yoy) }}
     </td>
     <td class="px-3 py-1.5 text-right tabular-nums hidden md:table-cell">{{ format_count(item.total_transactions) }}</td>
   </tr>
@@ -136,9 +179,7 @@
     </td>
     <td class="px-4 py-3 text-slate-500 hidden sm:table-cell">{{ item.prefecture_name }}</td>
     <td class="px-4 py-3 text-right tabular-nums text-slate-600 hidden md:table-cell">{{ format_yen_per_sqm(item.avg_unit_price) }}</td>
-    <td class="px-4 py-3 text-right tabular-nums font-semibold {{ 'text-rose-600' if (item.yoy_change_avg or 0) > 0 else ('text-blue-600' if (item.yoy_change_avg or 0) < 0 else 'text-slate-500') }}">
-      {{ format_percent(item.yoy_change_avg) }}
-    </td>
+    <td class="px-4 py-3 text-right">{{ change_badge(item.yoy_change_avg) }}</td>
   </tr>
   {% endfor %}
   {% if not items %}
@@ -147,7 +188,7 @@
 </tbody>
 {% endmacro %}
 
-{# Prefecture table rows (平均価格・前年比・累計件数) #}
+{# Prefecture table rows (マンション中央値・前年比・累計件数) #}
 {% macro prefecture_rows(items, rank_start=1) %}
 <tbody class="divide-y divide-slate-100">
   {% for pref in items %}
@@ -157,15 +198,9 @@
       <span class="rank-badge rank-badge--sm {{ 'rank-' ~ r if r <= 3 else 'rank-n' }}">{{ r }}</span>
     </td>
     <td class="px-3 py-1.5 font-medium group-hover:text-brand-700">{{ pref.name_ja }}</td>
-    <td class="px-3 py-1.5 text-right tabular-nums text-brand-700 font-medium">{{ format_man_yen(pref.avg_price) }}</td>
+    <td class="px-3 py-1.5 text-right tabular-nums text-brand-700 font-medium">{{ format_man_yen(pref.median_price) }}</td>
     <td class="px-3 py-1.5 text-right tabular-nums">
-      {% if pref.yoy_price_change_pct is not none %}
-      <span class="{% if pref.yoy_price_change_pct >= 0 %}text-red-600{% else %}text-blue-600{% endif %}">
-        {{ "%+.1f"|format(pref.yoy_price_change_pct) }}%
-      </span>
-      {% else %}
-      <span class="text-slate-400">—</span>
-      {% endif %}
+      {{ change_badge(pref.yoy_price_change_pct) }}
     </td>
     <td class="px-3 py-1.5 text-right tabular-nums hidden sm:table-cell">{{ format_count(pref.total_transactions) }}</td>
   </tr>
@@ -183,15 +218,9 @@
       <span class="rank-badge rank-badge--sm {{ 'rank-' ~ r if r <= 3 else 'rank-n' }}">{{ r }}</span>
     </td>
     <td class="px-3 py-1.5 font-medium group-hover:text-brand-700">{{ pref.name_ja }}</td>
-    <td class="px-3 py-1.5 text-right tabular-nums text-brand-700">{{ format_man_yen(pref.avg_price) }}</td>
+    <td class="px-3 py-1.5 text-right tabular-nums text-brand-700">{{ format_man_yen(pref.median_price) }}</td>
     <td class="px-3 py-1.5 text-right tabular-nums font-medium">
-      {% if pref.yoy_price_change_pct is not none %}
-      <span class="{% if pref.yoy_price_change_pct >= 0 %}text-red-600{% else %}text-blue-600{% endif %}">
-        {{ "%+.1f"|format(pref.yoy_price_change_pct) }}%
-      </span>
-      {% else %}
-      <span class="text-slate-400">—</span>
-      {% endif %}
+      {{ change_badge(pref.yoy_price_change_pct) }}
     </td>
     <td class="px-3 py-1.5 text-right tabular-nums hidden sm:table-cell">{{ format_count(pref.total_transactions) }}</td>
   </tr>

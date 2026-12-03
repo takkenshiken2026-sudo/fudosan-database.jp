@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import breadcrumb, section_title %}
+{% from "macros.html" import breadcrumb, section_title, change_badge %}
 {% block description %}{{ station.station_name }}駅（{{ station.line_name }}）の乗降客数推移。{% endblock %}
 
 {% block head %}
@@ -60,7 +60,7 @@
             <td class="px-4 py-3 text-right tabular-nums text-emerald-700">{{ format_passengers_daily(y.passengers) }}</td>
             <td class="px-4 py-3 text-right tabular-nums hidden sm:table-cell">
               {% if y.yoy_pct is not none %}
-                <span class="{% if y.yoy_pct >= 0 %}text-emerald-600{% else %}text-rose-600{% endif %}">{{ "%+.1f"|format(y.yoy_pct) }}%</span>
+                {{ change_badge(y.yoy_pct) }}
               {% else %}—{% endif %}
             </td>
           </tr>
@@ -80,7 +80,7 @@
       <thead class="bg-slate-50 text-slate-600">
         <tr>
           <th class="px-4 py-3 text-left">市区町村</th>
-          <th class="px-4 py-3 text-right">平均取引価格</th>
+          <th class="px-4 py-3 text-right">マンション中央値</th>
           <th class="px-4 py-3 text-right">地価公示平均</th>
           <th class="px-4 py-3 text-right hidden sm:table-cell">地点数</th>
         </tr>
@@ -93,7 +93,7 @@
               {{ m.prefecture_name }}{{ m.name_ja }}
             </a>
           </td>
-          <td class="px-4 py-3 text-right tabular-nums">{{ format_man_yen(m.recent_avg_price) }}</td>
+          <td class="px-4 py-3 text-right tabular-nums">{{ format_man_yen(m.median_price) }}</td>
           <td class="px-4 py-3 text-right tabular-nums text-emerald-700">{{ format_yen_per_sqm(m.land_price_avg) }}</td>
           <td class="px-4 py-3 text-right tabular-nums hidden sm:table-cell">{{ format_count(m.matched_point_count) }}</td>
         </tr>

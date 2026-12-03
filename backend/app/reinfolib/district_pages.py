@@ -14,6 +14,11 @@ from app.api.schemas import (
     YearlyStat,
 )
 from app.db import District, Municipality, Prefecture, TradeTransaction
+from app.reinfolib.market_summary import (
+    attach_type_unit_prices,
+    get_district_type_summary,
+    get_type_summary,
+)
 from app.reinfolib.purchase_insights import renovation_from_raw
 from app.utils.slugify import district_slug
 
@@ -253,6 +258,32 @@ def get_district_transactions_page(
     )
 
 
+def _type_unit_parts(db: Session, *filters):
+    """種別ごとの㎡単価推移用の集計（attach_type_unit_prices に渡す形）。"""
+    rows = db.execute(
+        select(
+            TradeTransaction.trade_year,
+            TradeTransaction.trade_quarter,
+            TradeTransaction.property_type,
+            func.count(TradeTransaction.id),
+            func.sum(TradeTransaction.trade_price),
+            func.avg(TradeTransaction.unit_price),
+            func.sum(TradeTransaction.area),
+        )
+        .where(*filters, TradeTransaction.area > 0, TradeTransaction.trade_price > 0)
+        .group_by(
+            TradeTransaction.trade_year,
+            TradeTransaction.trade_quarter,
+            TradeTransaction.property_type,
+        )
+    ).all()
+    return [
+        (y, q, ptype, cnt, psum, (uavg or 0) * cnt, asum)
+        for y, q, ptype, cnt, psum, uavg, asum in rows
+        if y and q
+    ]
+
+
 def get_district_detail(
     db: Session,
     prefecture: Prefecture,
@@ -439,6 +470,16 @@ def get_district_detail(
             )
         )
 
+    attach_type_unit_prices(_type_unit_parts(db, *tx_filters), yearly_stats)
+    attach_type_unit_prices(
+        _type_unit_parts(
+            db,
+            TradeTransaction.municipality_code == muni_code,
+            TradeTransaction.price_classification == "01",
+        ),
+        municipality_yearly_stats,
+    )
+
     return DistrictDetail(
         code=district.code,
         name=district.name,
@@ -463,4 +504,6 @@ def get_district_detail(
         municipality_avg_unit_price=municipality_avg_unit_price,
         unit_price_gap_pct=unit_price_gap_pct,
         municipality_yearly_stats=municipality_yearly_stats,
+        type_summary=get_district_type_summary(db, muni_code, dist_code),
+        municipality_type_summary=get_type_summary(db, muni_code),
     )

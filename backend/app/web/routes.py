@@ -10,6 +10,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from app.api import services
+from app.reinfolib.market_summary import get_all_type_summaries
 from app.config import settings
 from app.db import get_db
 from app.reinfolib.district_pages import get_district_detail, resolve_district
@@ -24,6 +25,8 @@ from app.web.content import (
 )
 from app.web.formatters import (
     format_count,
+    format_man_per_sqm,
+    format_man_per_tsubo,
     format_man_yen,
     format_news_datetime,
     format_passengers_daily,
@@ -78,6 +81,8 @@ templates.env.globals.update(
         "format_man_yen": format_man_yen,
         "format_count": format_count,
         "format_yen_per_sqm": format_yen_per_sqm,
+        "format_man_per_sqm": format_man_per_sqm,
+        "format_man_per_tsubo": format_man_per_tsubo,
         "format_percent": format_percent,
         "format_news_datetime": format_news_datetime,
         "format_passengers_daily": format_passengers_daily,
@@ -401,10 +406,25 @@ def prefecture_page(
     chart_data = services.get_prefecture_chart_data(db, prefecture, municipalities)
     chart_dict = chart_data.model_dump()
     regional_news = get_regional_news(prefecture.name_ja, prefecture.slug, limit=6)
-    intro = build_prefecture_intro(
-        prefecture.name_ja, len(municipalities), chart_dict
+    _, pref_summaries = get_all_type_summaries(db)
+    type_summary = pref_summaries.get(prefecture.code)
+    land_years = chart_data.land_price_yearly
+    land_latest = (
+        {
+            "latest_year": land_years[-1].survey_year,
+            "point_count": land_years[-1].point_count,
+            "avg_unit_price": land_years[-1].avg_unit_price,
+            "yoy_change_avg": land_years[-1].yoy_avg_price_pct,
+        }
+        if land_years
+        else None
     )
-    faq = build_prefecture_faq(prefecture.name_ja, len(municipalities), chart_dict)
+    intro = build_prefecture_intro(
+        prefecture.name_ja, len(municipalities), chart_dict, type_summary=type_summary
+    )
+    faq = build_prefecture_faq(
+        prefecture.name_ja, len(municipalities), chart_dict, type_summary=type_summary
+    )
     return _render(
         request,
         "prefecture.html",
@@ -421,6 +441,8 @@ def prefecture_page(
         regional_news=regional_news,
         intro_text=intro,
         faq=faq,
+        type_summary=type_summary,
+        land_latest=land_latest,
     )
 
 
@@ -465,7 +487,12 @@ def municipality_page(
             detail.name_ja,
             detail.slug,
             total_transactions=detail.total_transactions,
-            recent_avg_price=detail.recent_avg_price,
+            # 説明文の価格は種別を混ぜた平均ではなく中古マンションの中央値
+            recent_avg_price=(
+                detail.type_summary.mansion.median_price
+                if detail.type_summary and detail.type_summary.mansion
+                else None
+            ),
             latest_year=detail.latest_year,
             stats_updated_at=detail.stats_updated_at,
             population=detail.estat_insights.population
@@ -519,7 +546,12 @@ def district_page(
             detail.name,
             detail.slug,
             total_transactions=detail.total_transactions,
-            recent_avg_price=detail.recent_avg_price,
+            # 説明文の価格は種別を混ぜた平均ではなく中古マンションの中央値
+            recent_avg_price=(
+                detail.type_summary.mansion.median_price
+                if detail.type_summary and detail.type_summary.mansion
+                else None
+            ),
         ),
         detail=detail,
     )

@@ -18,11 +18,13 @@ class PrefectureSummary(BaseModel):
 
 
 class MunicipalitySummary(BaseModel):
+    # median_price: 中古マンション取引価格の中央値（直近12四半期。件数不足なら None）
     code: str
     name_ja: str
     slug: str
     total_transactions: int = 0
     recent_avg_price: Optional[float] = None
+    median_price: Optional[float] = None
     latest_year: Optional[int] = None
     latest_quarter: Optional[int] = None
 
@@ -35,6 +37,9 @@ class StatBucket(BaseModel):
     trade_price_avg: Optional[float] = None
     unit_price_avg: Optional[float] = None
     area_avg: Optional[float] = None
+    # 種別ごとの㎡単価（推移グラフ用。種別を混ぜた平均価格の代わり）
+    mansion_unit_price: Optional[float] = None
+    land_unit_price: Optional[float] = None
 
 
 class YearlyStat(BaseModel):
@@ -43,6 +48,8 @@ class YearlyStat(BaseModel):
     trade_price_avg: Optional[float] = None
     unit_price_avg: Optional[float] = None
     yoy_transaction_pct: Optional[float] = None
+    mansion_unit_price: Optional[float] = None  # 中古マンションの㎡単価（価格合計÷面積合計）
+    land_unit_price: Optional[float] = None  # 土地の㎡単価（件数加重平均）
     # 集計が確定している四半期数（最新年が集計途中なら 4 未満）。グラフの年ラベルに使う。
     quarters: int = 4
 
@@ -291,6 +298,8 @@ class DistrictDetail(BaseModel):
     municipality_avg_unit_price: Optional[float] = None
     unit_price_gap_pct: Optional[float] = None
     municipality_yearly_stats: list[YearlyStat] = []
+    type_summary: Optional["TypeMarketSummary"] = None
+    municipality_type_summary: Optional["TypeMarketSummary"] = None
 
 
 class EstatMetricItem(BaseModel):
@@ -351,6 +360,7 @@ class StationMunicipalityPrice(BaseModel):
     prefecture_name: str
     prefecture_slug: str
     recent_avg_price: Optional[float] = None
+    median_price: Optional[float] = None
     land_price_avg: Optional[float] = None
     matched_point_count: int = 0
 
@@ -445,3 +455,7 @@ class AppraisalDataset(BaseModel):
     prefectures: list[AppraisalPrefecture] = []
     base_year: Optional[int] = None
     area_count: int = 0
+
+
+# 前方参照（TypeMarketSummary は後で定義）を解決する
+DistrictDetail.model_rebuild()

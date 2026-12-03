@@ -47,6 +47,10 @@ from app.db import (
 )
 from app.reinfolib.district_pages import DISTRICT_MIN_TRANSACTIONS, district_area_slug
 from app.reinfolib.market_summary import (
+    attach_type_unit_prices,
+    fill_median_prices,
+    stat_row_parts,
+    mansion_median_map,
     complete_filter,
     get_all_type_summaries,
     get_type_summary,
@@ -183,7 +187,7 @@ def list_municipalities_for_prefecture(
         .where(Municipality.prefecture_code == prefecture.code)
         .order_by(MunicipalityPageMeta.total_transactions.desc().nullslast(), Municipality.code)
     ).all()
-    return [
+    return fill_median_prices(db, [
         MunicipalitySummary(
             code=row[0],
             name_ja=row[1],
@@ -194,7 +198,7 @@ def list_municipalities_for_prefecture(
             latest_quarter=row[6],
         )
         for row in rows
-    ]
+    ])
 
 
 def resolve_municipality(
@@ -280,6 +284,7 @@ def get_rankings(
         .order_by(order)
         .limit(limit)
     ).all()
+    medians = mansion_median_map(db)
     return [
         RankingItem(
             rank=i + 1,
@@ -290,6 +295,7 @@ def get_rankings(
             prefecture_slug=row[4],
             total_transactions=int(row[5] or 0),
             recent_avg_price=row[6],
+            median_price=medians.get(row[0]),
         )
         for i, row in enumerate(rows)
     ]
@@ -482,6 +488,7 @@ def get_home_chart_data(db: Session) -> HomeChartData:
                 (cur.transaction_count - prev.transaction_count) / prev.transaction_count * 100
             )
     mark_partial_year(db, yearly)
+    attach_type_unit_prices(_type_unit_rows(db), yearly)
 
     # 都道府県の価格・前年比も、中古マンションの中央値と同種別の前年比で比べる
     # （種別混合の平均では、富山県 +44% のような構成比の変化による見かけの変動が出ていた）
@@ -956,6 +963,33 @@ def _aggregate_yearly_stats(quarterly: list[StatBucket]) -> list[YearlyStat]:
     ]
 
 
+def _type_unit_rows(db: Session, prefecture_code: Optional[str] = None):
+    """種別ごとの㎡単価の推移を作るための集計（全国または都道府県）。"""
+    q = select(
+        MunicipalityTradeStat.trade_year,
+        MunicipalityTradeStat.trade_quarter,
+        MunicipalityTradeStat.property_type,
+        func.sum(MunicipalityTradeStat.transaction_count),
+        func.sum(MunicipalityTradeStat.trade_price_sum),
+        func.sum(MunicipalityTradeStat.unit_price_avg * MunicipalityTradeStat.transaction_count),
+        func.sum(MunicipalityTradeStat.area_avg * MunicipalityTradeStat.transaction_count),
+    ).where(
+        MunicipalityTradeStat.price_classification == "01",
+        complete_filter(db, MunicipalityTradeStat.trade_year, MunicipalityTradeStat.trade_quarter),
+    )
+    if prefecture_code:
+        q = q.join(
+            Municipality, Municipality.code == MunicipalityTradeStat.municipality_code
+        ).where(Municipality.prefecture_code == prefecture_code)
+    return db.execute(
+        q.group_by(
+            MunicipalityTradeStat.trade_year,
+            MunicipalityTradeStat.trade_quarter,
+            MunicipalityTradeStat.property_type,
+        )
+    ).all()
+
+
 def get_prefecture_chart_data(
     db: Session, prefecture: Prefecture, municipalities: list[MunicipalitySummary]
 ) -> PrefectureChartData:
@@ -983,6 +1017,7 @@ def get_prefecture_chart_data(
         for row in rows
     ]
     mark_partial_year(db, yearly)
+    attach_type_unit_prices(_type_unit_rows(db, prefecture.code), yearly)
     top = sorted(municipalities, key=lambda m: m.total_transactions, reverse=True)[:12]
     return PrefectureChartData(
         yearly_stats=yearly,
@@ -1009,8 +1044,9 @@ def get_municipality_detail(
         )
     ).all()
     quarterly_chart = _aggregate_quarterly_stats(stat_rows)
-    quarterly_stats = list(reversed(quarterly_chart[-12:]))
     yearly_stats = mark_partial_year(db, _aggregate_yearly_stats(quarterly_chart))
+    attach_type_unit_prices(stat_row_parts(stat_rows), yearly_stats, quarterly_chart)
+    quarterly_stats = list(reversed(quarterly_chart[-12:]))
     type_summary = get_type_summary(db, municipality.code)
 
     latest_year = meta.latest_year if meta else None
@@ -1168,7 +1204,7 @@ def get_related_municipalities(
         .order_by(MunicipalityPageMeta.total_transactions.desc())
         .limit(limit)
     ).all()
-    return [
+    return fill_median_prices(db, [
         MunicipalitySummary(
             code=row[0],
             name_ja=row[1],
@@ -1179,7 +1215,7 @@ def get_related_municipalities(
             latest_quarter=row[6],
         )
         for row in rows
-    ]
+    ])
 
 
 def _municipality_to_compare_side(
@@ -1204,6 +1240,7 @@ def _municipality_to_compare_side(
     yearly_stats = mark_partial_year(
         db, _aggregate_yearly_stats(_aggregate_quarterly_stats(stat_rows))
     )
+    attach_type_unit_prices(stat_row_parts(stat_rows), yearly_stats)
     type_summary = get_type_summary(db, municipality.code)
     rep = representative(type_summary)
     meta = municipality.page_meta
@@ -1328,6 +1365,7 @@ def get_station_detail(db: Session, station_id: int) -> Optional[StationDetail]:
             )
             .where(Municipality.code.in_(list(matched_by_muni.keys())))
         ).all()
+        medians = mansion_median_map(db)
         for muni in muni_rows:
             prices = matched_by_muni.get(muni[0], [])
             nearby_municipalities.append(
@@ -1338,6 +1376,7 @@ def get_station_detail(db: Session, station_id: int) -> Optional[StationDetail]:
                     prefecture_name=muni[3],
                     prefecture_slug=muni[4],
                     recent_avg_price=muni[5],
+                    median_price=medians.get(muni[0]),
                     land_price_avg=(sum(prices) / len(prices)) if prices else None,
                     matched_point_count=len(prices),
                 )

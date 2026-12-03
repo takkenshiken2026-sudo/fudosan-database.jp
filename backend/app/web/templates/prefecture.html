@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import breadcrumb, section_title, news_item %}
+{% from "macros.html" import breadcrumb, section_title, news_item, market_cards, change_badge %}
 {% block description %}{{ prefecture.name_ja }}の市区町村別不動産取引価格・取引件数一覧。{% endblock %}
 
 {% block head %}
@@ -12,7 +12,11 @@
   <div class="max-w-6xl mx-auto px-4 py-8">
     {{ breadcrumb([('トップ', '/'), (prefecture.name_ja, '')]) }}
     <h1 class="text-2xl md:text-3xl font-bold">{{ prefecture.name_ja }}の不動産相場・土地価格</h1>
-    <p class="mt-2 text-slate-600">{{ municipalities | length }}市区町村 · 取引価格・地価公示データを掲載</p>
+    <p class="mt-1 text-sm text-slate-500">{{ municipalities | length }}市区町村の取引価格・地価公示データ</p>
+    <div class="mt-5" aria-labelledby="market-heading">
+      <h2 id="market-heading" class="sr-only">{{ prefecture.name_ja }}全体の相場</h2>
+      {{ market_cards(type_summary, land_latest) }}
+    </div>
     {% if intro_text %}
     <p class="mt-3 max-w-3xl text-sm leading-relaxed text-slate-700">{{ intro_text }}</p>
     {% endif %}
@@ -66,9 +70,7 @@
           <td class="px-4 py-3 text-right tabular-nums">{{ format_count(y.point_count) }}</td>
           <td class="px-4 py-3 text-right tabular-nums text-emerald-700 font-medium">{{ format_yen_per_sqm(y.avg_unit_price) }}</td>
           <td class="px-4 py-3 text-right tabular-nums hidden sm:table-cell">
-            {% if y.yoy_avg_price_pct is not none %}
-              <span class="{% if y.yoy_avg_price_pct >= 0 %}text-emerald-600{% else %}text-rose-600{% endif %}">{{ "%+.1f"|format(y.yoy_avg_price_pct) }}%</span>
-            {% else %}—{% endif %}
+            {{ change_badge(y.yoy_avg_price_pct) }}
           </td>
         </tr>
         {% endfor %}
@@ -145,7 +147,7 @@
             累計件数 <span class="sort-indicator text-xs text-brand-500">↓</span>
           </th>
           <th class="px-4 py-3 font-medium text-right cursor-pointer hover:text-brand-600 select-none" data-sort="price" data-type="number">
-            平均取引価格 <span class="sort-indicator text-xs text-slate-300">↕</span>
+            マンション中央値 <span class="sort-indicator text-xs text-slate-300">↕</span>
           </th>
           <th class="px-4 py-3 font-medium text-right hidden sm:table-cell">最新データ</th>
           <th class="px-4 py-3 w-24"></th>
@@ -154,14 +156,14 @@
       <tbody class="divide-y divide-slate-100">
         {% for m in municipalities %}
         <tr class="hover:bg-brand-50/40 transition" data-name="{{ m.name_ja }}"
-            data-count="{{ m.total_transactions }}" data-price="{{ m.recent_avg_price or 0 }}">
+            data-count="{{ m.total_transactions }}" data-price="{{ m.median_price or 0 }}">
           <td class="px-4 py-3">
             <a href="/price/{{ prefecture.slug }}/{{ m.slug }}" class="font-medium text-brand-700 hover:underline">
               {{ m.name_ja }}
             </a>
           </td>
           <td class="px-4 py-3 text-right tabular-nums">{{ format_count(m.total_transactions) }}</td>
-          <td class="px-4 py-3 text-right tabular-nums">{{ format_man_yen(m.recent_avg_price) }}</td>
+          <td class="px-4 py-3 text-right tabular-nums">{{ format_man_yen(m.median_price) }}</td>
           <td class="px-4 py-3 text-right text-slate-500 hidden sm:table-cell">
             {% if m.latest_year %}{{ m.latest_year }} Q{{ m.latest_quarter }}{% else %}—{% endif %}
           </td>

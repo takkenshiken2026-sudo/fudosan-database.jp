@@ -28,6 +28,37 @@ def _trend_word(yoy: Optional[float]) -> str:
     return "横ばい"
 
 
+def _market_sentence(area: str, ts: Any) -> str:
+    """種別ごとの中央値で「いくらか」を答える 1 文（種別混在の平均は使わない）。"""
+    if not ts:
+        return ""
+    bits: list[str] = []
+    if ts.mansion:
+        bits.append(f"中古マンションが約{format_man_yen(ts.mansion.median_price)}")
+    if ts.land and ts.land.median_tsubo_price:
+        bits.append(f"土地が坪約{format_man_yen(ts.land.median_tsubo_price)}")
+    if ts.house:
+        bits.append(f"戸建が約{format_man_yen(ts.house.median_price)}")
+    if not bits:
+        return ""
+    return f"{area}の取引価格の中央値は、{'、'.join(bits)}です（{ts.period_label}）。"
+
+
+def _trend_sentence(area: str, ts: Any) -> str:
+    from app.reinfolib.market_summary import representative
+
+    rep = representative(ts)
+    if not rep:
+        return ""
+    trend = _trend_word(rep.yoy_pct)
+    if not trend:
+        return ""
+    return (
+        f"{area}の{rep.label}の{rep.yoy_basis}は、直近1年で前年比"
+        f"{format_percent(rep.yoy_pct)}と{trend}です。"
+    )
+
+
 def build_municipality_intro(detail: Any) -> str:
     """市区町村ページ冒頭に置く 2〜3 文の要約テキスト。
 
@@ -36,29 +67,17 @@ def build_municipality_intro(detail: Any) -> str:
     """
     area = f"{detail.prefecture_name}{detail.name_ja}"
     year = detail.latest_year
-    year_text = f"{year}年時点で" if year else ""
     parts: list[str] = []
 
-    if detail.recent_avg_price:
-        parts.append(
-            f"{area}の不動産取引価格の平均は{year_text}約"
-            f"{format_man_yen(detail.recent_avg_price)}です。"
-        )
-    else:
-        parts.append(f"{area}の不動産取引価格・相場データをまとめています。")
+    market = _market_sentence(area, getattr(detail, "type_summary", None))
+    parts.append(market or f"{area}の不動産取引価格・相場データをまとめています。")
 
     total = detail.total_transactions
-    trend = _trend_word(detail.yoy_price_change_pct)
     if total:
-        sentence = (
+        parts.append(
             f"国土交通省の実際の取引データ累計{total:,}件をもとに、"
-            "中古マンション・土地・戸建の相場と価格推移を掲載しています"
+            "中古マンション・土地・戸建の相場と価格推移を掲載しています。"
         )
-        if trend:
-            sentence += f"（直近の価格は{trend}）。"
-        else:
-            sentence += "。"
-        parts.append(sentence)
 
     land = detail.land_prices
     if land and land.avg_unit_price:
@@ -82,35 +101,13 @@ def build_municipality_faq(detail: Any) -> list[tuple[str, str]]:
     year_text = f"{year}年時点で" if year else ""
     faq: list[tuple[str, str]] = []
 
-    if detail.recent_avg_price:
-        answer = (
-            f"{area}の不動産取引価格の平均は{year_text}約"
-            f"{format_man_yen(detail.recent_avg_price)}です。"
+    ts = getattr(detail, "type_summary", None)
+    market = _market_sentence(area, ts)
+    if market:
+        answer = market + (
+            "国土交通省の取引価格情報に基づく参考値で、広さ・築年数・立地により価格は異なります。"
         )
-        if detail.total_transactions:
-            answer += (
-                f"国土交通省の取引データ累計{detail.total_transactions:,}件に基づく"
-                "参考値で、物件種別や築年数により価格は異なります。"
-            )
         faq.append((f"{area}の不動産相場（取引価格）はいくらですか？", answer))
-
-    market = (
-        detail.purchase_insights.market_summary
-        if detail.purchase_insights
-        else None
-    )
-    if market and market.median_price:
-        answer = (
-            f"{area}の{market.property_label}の取引価格は中央値で約"
-            f"{format_man_yen(market.median_price)}"
-        )
-        if market.p25_price and market.p75_price:
-            answer += (
-                f"、価格帯の中心はおおむね{format_man_yen(market.p25_price)}〜"
-                f"{format_man_yen(market.p75_price)}"
-            )
-        answer += f"です（直近{market.sample_count:,}件の取引に基づく）。"
-        faq.append((f"{area}の中古マンション価格の相場は？", answer))
 
     land = detail.land_prices
     if land and land.avg_unit_price:
@@ -122,15 +119,13 @@ def build_municipality_faq(detail: Any) -> list[tuple[str, str]]:
         answer += f"です（{year_part}{land.point_count:,}地点の平均）。"
         faq.append((f"{area}の土地価格・地価はどのくらいですか？", answer))
 
-    trend = _trend_word(detail.yoy_price_change_pct)
-    if trend:
-        answer = (
-            f"{area}の直近の不動産価格は前年比"
-            f"{format_percent(detail.yoy_price_change_pct)}で{trend}です。"
-            "ページ内の価格推移グラフで年次・四半期ごとの変化を確認できます。"
-        )
+    trend_text = _trend_sentence(area, ts)
+    if trend_text:
         faq.append(
-            (f"{area}の不動産価格は上がっていますか？下がっていますか？", answer)
+            (
+                f"{area}の不動産価格は上がっていますか？下がっていますか？",
+                trend_text + "ページ内の価格推移グラフで年ごとの変化を確認できます。",
+            )
         )
 
     return faq
@@ -140,20 +135,17 @@ def build_prefecture_intro(
     prefecture_name: str,
     municipality_count: int,
     chart_data: Optional[dict[str, Any]] = None,
+    *,
+    type_summary: Any = None,
 ) -> str:
     """都道府県ページ冒頭の要約テキスト。"""
     parts = [
         f"{prefecture_name}の{municipality_count:,}市区町村の不動産取引価格・相場を"
         "一覧で比較できます。"
     ]
-    latest = _latest_yearly(chart_data)
-    if latest and latest.get("trade_price_avg"):
-        year = latest.get("trade_year")
-        year_text = f"{year}年の" if year else "直近の"
-        parts.append(
-            f"{prefecture_name}全体の{year_text}平均取引価格は約"
-            f"{format_man_yen(latest['trade_price_avg'])}です。"
-        )
+    market = _market_sentence(f"{prefecture_name}全体", type_summary)
+    if market:
+        parts.append(market)
     parts.append(
         "国土交通省 不動産情報ライブラリのデータに基づき、市区町村別の"
         "取引価格・地価公示・価格推移を掲載しています。"
@@ -165,19 +157,18 @@ def build_prefecture_faq(
     prefecture_name: str,
     municipality_count: int,
     chart_data: Optional[dict[str, Any]] = None,
+    *,
+    type_summary: Any = None,
 ) -> list[tuple[str, str]]:
     """都道府県ページの FAQ を生成。"""
     faq: list[tuple[str, str]] = []
-    latest = _latest_yearly(chart_data)
-    if latest and latest.get("trade_price_avg"):
-        year = latest.get("trade_year")
-        year_text = f"{year}年時点で" if year else ""
+    market = _market_sentence(f"{prefecture_name}全体", type_summary)
+    if market:
         faq.append(
             (
                 f"{prefecture_name}の不動産相場はいくらですか？",
-                f"{prefecture_name}全体の不動産取引価格の平均は{year_text}約"
-                f"{format_man_yen(latest['trade_price_avg'])}です。"
-                f"市区町村ごとの相場は{prefecture_name}内{municipality_count:,}"
+                market
+                + f"市区町村ごとの相場は{prefecture_name}内{municipality_count:,}"
                 "市区町村の一覧・ランキングで比較できます。",
             )
         )
@@ -189,19 +180,9 @@ def build_prefecture_faq(
             (
                 f"{prefecture_name}で取引が多いエリアはどこですか？",
                 f"{prefecture_name}で不動産取引件数が多いのは"
-                f"{'、'.join(top_names)}などです。各エリアの平均価格・価格推移は"
+                f"{'、'.join(top_names)}などです。各エリアの相場・価格推移は"
                 "市区町村ページで確認できます。",
             )
         )
 
     return faq
-
-
-def _latest_yearly(chart_data: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
-    if not chart_data:
-        return None
-    yearly = chart_data.get("yearly_stats") or []
-    valid = [y for y in yearly if y.get("trade_price_avg")]
-    if not valid:
-        return None
-    return max(valid, key=lambda y: y.get("trade_year") or 0)
