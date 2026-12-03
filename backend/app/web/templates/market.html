@@ -3,8 +3,8 @@
 {% block description %}全国の不動産取引価格・取引件数・地価公示の年次推移。国土交通省データに基づくグラフと表で全国動向を確認。{% endblock %}
 
 {% block head %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<script src="/static/charts.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+<script src="{{ static_url('charts.js') }}" defer></script>
 {% endblock %}
 
 {% block content %}

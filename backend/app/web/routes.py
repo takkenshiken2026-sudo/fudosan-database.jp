@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import hashlib
+from functools import lru_cache
+
 import json
 import os
 from pathlib import Path
@@ -76,8 +79,22 @@ def publish_deep_pages() -> bool:
     )
 
 
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+@lru_cache(maxsize=None)
+def static_url(name: str) -> str:
+    """/static/ のファイル URL に内容のハッシュを付ける（更新時に古いキャッシュを使わせない）。"""
+    try:
+        digest = hashlib.md5((STATIC_DIR / name).read_bytes()).hexdigest()[:8]
+    except OSError:
+        return f"/static/{name}"
+    return f"/static/{name}?v={digest}"
+
+
 templates.env.globals.update(
     {
+        "static_url": static_url,
         "format_man_yen": format_man_yen,
         "format_count": format_count,
         "format_yen_per_sqm": format_yen_per_sqm,

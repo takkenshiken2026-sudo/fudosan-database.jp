@@ -1,0 +1,8 @@
+{
+  "name": "fudosan-database-css",
+  "private": true,
+  "description": "サイトの CSS 生成用（tools/build_css.sh から使う）",
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  }
+}

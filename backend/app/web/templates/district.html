@@ -3,8 +3,8 @@
 {% block description %}{{ detail.prefecture_name }}{{ detail.municipality_name }}{{ detail.name }}の不動産取引価格相場。取引{{ format_count(detail.total_transactions) }}件。{% endblock %}
 
 {% block head %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<script src="/static/charts.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+<script src="{{ static_url('charts.js') }}" defer></script>
 {% endblock %}
 
 {% block content %}

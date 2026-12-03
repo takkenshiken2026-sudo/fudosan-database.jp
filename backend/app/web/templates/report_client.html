@@ -83,5 +83,5 @@
 </article>
 
 <script type="application/json" id="report-data">{{ payload | tojson | safe }}</script>
-<script src="/static/report-export.js" defer></script>
+<script src="{{ static_url('report-export.js') }}" defer></script>
 {% endblock %}

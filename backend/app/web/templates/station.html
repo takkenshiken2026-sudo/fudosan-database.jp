@@ -3,8 +3,8 @@
 {% block description %}{{ station.station_name }}駅（{{ station.line_name }}）の乗降客数推移。{% endblock %}
 
 {% block head %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<script src="/static/charts.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+<script src="{{ static_url('charts.js') }}" defer></script>
 {% endblock %}
 
 {% block content %}

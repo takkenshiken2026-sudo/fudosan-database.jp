@@ -3,8 +3,8 @@
 {% block description %}{{ prefecture.name_ja }}の市区町村別不動産取引価格・取引件数一覧。{% endblock %}
 
 {% block head %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<script src="/static/charts.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+<script src="{{ static_url('charts.js') }}" defer></script>
 {% endblock %}
 
 {% block content %}
