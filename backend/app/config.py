@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     adsense_client: str = "ca-pub-7927260139193410"
     # Google Analytics 4 測定 ID（例: G-XXXXXXXXXX）。空にすると計測タグを出力しない。
     ga_measurement_id: str = "G-KT3F7RTLC2"
+    # 問い合わせ先（/contact に掲載しているもの）
+    contact_email: str = "chintai0217@gmail.com"
+    # 事前登録フォームの URL（Google フォーム等）。空ならメールで受け付ける。
+    # 公開サイトは GitHub Pages（サーバー処理なし）なので、自前の POST 受付は使えない。
+    beta_signup_url: str = ""
 
 
 settings = Settings()

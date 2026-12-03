@@ -1124,7 +1124,16 @@ POPULAR_COMPARES: list[tuple[str, str, str, str, str, str]] = [
 def compare_path(
     a_pref: str, a_muni: str, b_pref: str, b_muni: str
 ) -> str:
-    return f"/compare/{a_pref}/{a_muni}/vs/{b_pref}/{b_muni}"
+    """比較ページの URL。
+
+    よく見られる組み合わせ（POPULAR_COMPARES）だけは個別ページを生成している。
+    それ以外は静的配信で全組み合わせを用意できないため、/compare/?a=&b= で
+    ブラウザ側に描かせる（compare.js）。
+    """
+    key = (a_pref, a_muni, b_pref, b_muni)
+    if any(key == tuple(c[:4]) for c in POPULAR_COMPARES):
+        return f"/compare/{a_pref}/{a_muni}/vs/{b_pref}/{b_muni}"
+    return f"/compare/?a={a_pref}/{a_muni}&b={b_pref}/{b_muni}"
 
 
 def _compute_yoy_change(yearly_stats: list[YearlyStat]) -> Optional[float]:
@@ -1173,45 +1182,43 @@ def get_related_municipalities(
     ]
 
 
-def _latest_property_stats(
-    rows: list[StatBucket],
-    *,
-    latest_year: Optional[int] = None,
-    latest_quarter: Optional[int] = None,
-) -> list[StatBucket]:
-    if not rows:
-        return []
-    year = latest_year if latest_year is not None else max(r.trade_year for r in rows)
-    quarter = (
-        latest_quarter
-        if latest_quarter is not None
-        else max(r.trade_quarter for r in rows if r.trade_year == year)
-    )
-    return [r for r in rows if r.trade_year == year and r.trade_quarter == quarter]
-
-
 def _municipality_to_compare_side(
     db: Session, prefecture: Prefecture, municipality: Municipality
 ) -> CompareSide:
-    detail = get_municipality_detail(db, prefecture, municipality)
+    """比較用の軽い要約（市区町村ページ全体の集計はしない）。
+
+    静的サイトでは全市区町村分を /data/compare/ に JSON で書き出すため、軽く保つ。
+    """
+    stat_rows = db.scalars(
+        select(MunicipalityTradeStat)
+        .where(
+            MunicipalityTradeStat.municipality_code == municipality.code,
+            MunicipalityTradeStat.price_classification == "01",
+            complete_filter(db, MunicipalityTradeStat.trade_year, MunicipalityTradeStat.trade_quarter),
+        )
+        .order_by(
+            MunicipalityTradeStat.trade_year.asc(),
+            MunicipalityTradeStat.trade_quarter.asc(),
+        )
+    ).all()
+    yearly_stats = mark_partial_year(
+        db, _aggregate_yearly_stats(_aggregate_quarterly_stats(stat_rows))
+    )
+    type_summary = get_type_summary(db, municipality.code)
+    rep = representative(type_summary)
+    meta = municipality.page_meta
     return CompareSide(
-        code=detail.code,
-        name_ja=detail.name_ja,
-        slug=detail.slug,
-        prefecture_name=detail.prefecture_name,
-        prefecture_slug=detail.prefecture_slug,
-        total_transactions=detail.total_transactions,
-        recent_avg_price=detail.recent_avg_price,
-        yearly_stats=detail.yearly_stats,
-        property_stats=_latest_property_stats(
-            detail.property_stats,
-            latest_year=detail.latest_year,
-            latest_quarter=detail.latest_quarter,
-        ),
-        yoy_price_change_pct=detail.yoy_price_change_pct,
-        land_prices=detail.land_prices,
-        land_price_yearly=detail.land_price_yearly,
-        type_summary=detail.type_summary,
+        code=municipality.code,
+        name_ja=municipality.name_ja,
+        slug=municipality.slug,
+        prefecture_name=prefecture.name_ja,
+        prefecture_slug=prefecture.slug,
+        total_transactions=int(meta.total_transactions or 0) if meta else 0,
+        yearly_stats=yearly_stats,
+        yoy_price_change_pct=rep.yoy_pct if rep else None,
+        land_prices=get_land_price_summary(db, municipality.code),
+        land_price_yearly=get_land_price_yearly_stats(db, municipality.code),
+        type_summary=type_summary,
     )
 
 

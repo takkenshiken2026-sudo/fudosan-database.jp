@@ -7,7 +7,6 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api import services
@@ -87,6 +86,9 @@ templates.env.globals.update(
         "publish_deep_pages": publish_deep_pages,
         "adsense_client": settings.adsense_client,
         "ga_measurement_id": settings.ga_measurement_id,
+        "contact_email": settings.contact_email,
+        "compare_url": services.compare_path,
+        "beta_signup_url": settings.beta_signup_url,
         # 全ページ共通フッターで都道府県ハブへ内部リンクを張るための静的マスタ。
         "all_prefectures": PREFECTURES,
     }
@@ -208,21 +210,9 @@ def satei_page(request: Request) -> HTMLResponse:
 
 
 @router.get("/search", response_class=HTMLResponse)
-def search_page(
-    request: Request, q: str = "", db: Session = Depends(get_db)
-) -> HTMLResponse:
-    results = services.search_municipalities(db, q, limit=30) if q.strip() else []
-    districts = services.search_districts(db, q, limit=15) if q.strip() else []
-    stations = services.search_stations(db, q, limit=15) if q.strip() else []
-    return _render(
-        request,
-        "search.html",
-        seo_search(_base(request), q, len(results)),
-        query=q,
-        results=results,
-        districts=districts,
-        stations=stations,
-    )
+def search_page(request: Request, q: str = "") -> HTMLResponse:
+    # 結果はブラウザ側で /data/search/ から描く（公開サイトと開発サーバーで同じ動きにする）
+    return _render(request, "search.html", seo_search(_base(request), q, 0), query=q)
 
 
 @router.get("/news", response_class=HTMLResponse)
@@ -400,20 +390,6 @@ def report_page(
     )
 
 
-class BetaSignupBody(BaseModel):
-    email: str
-
-
-@router.post("/api/beta-signup")
-def beta_signup(body: BetaSignupBody) -> dict[str, str]:
-    data_dir = Path(__file__).resolve().parents[3] / "data"
-    data_dir.mkdir(parents=True, exist_ok=True)
-    path = data_dir / "beta_signups.txt"
-    with path.open("a", encoding="utf-8") as f:
-        f.write(f"{body.email}\n")
-    return {"status": "ok", "message": "登録ありがとうございます。正式版でご連絡します。"}
-
-
 @router.get("/price/{prefecture_slug}", response_class=HTMLResponse)
 def prefecture_page(
     request: Request, prefecture_slug: str, db: Session = Depends(get_db)
@@ -571,13 +547,7 @@ def compare_page(
     b: str = "",
     db: Session = Depends(get_db),
 ) -> HTMLResponse:
-    if a and b and "/" in a and "/" in b:
-        a_parts = a.split("/", 1)
-        b_parts = b.split("/", 1)
-        return RedirectResponse(
-            url=services.compare_path(a_parts[0], a_parts[1], b_parts[0], b_parts[1]),
-            status_code=302,
-        )
+    # ?a=&b= の結果は compare.js が /data/compare/ から描く（公開サイトと同じ動き）
     return _render(
         request,
         "compare.html",

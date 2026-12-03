@@ -194,7 +194,7 @@
         {% if m.similarity_reasons %}
         <div class="mt-1.5 text-xs text-slate-500">{{ m.similarity_reasons[0] }}</div>
         {% endif %}
-        <a href="/compare/{{ detail.prefecture_slug }}/{{ detail.slug }}/vs/{{ detail.prefecture_slug }}/{{ m.slug }}"
+        <a href="{{ compare_url(detail.prefecture_slug, detail.slug, detail.prefecture_slug, m.slug) }}"
            class="inline-block mt-2 text-xs font-medium text-brand-600 hover:underline">このエリアと比較 →</a>
       </div>
       {% endfor %}
@@ -751,7 +751,7 @@
             <td class="px-3 py-2 text-right tabular-nums">{{ format_count(m.total_transactions) }}</td>
             <td class="px-3 py-2 text-right tabular-nums">{{ format_man_yen(m.recent_avg_price) }}</td>
             <td class="px-3 py-2 text-right hidden sm:table-cell">
-              <a href="/compare/{{ detail.prefecture_slug }}/{{ detail.slug }}/vs/{{ detail.prefecture_slug }}/{{ m.slug }}"
+              <a href="{{ compare_url(detail.prefecture_slug, detail.slug, detail.prefecture_slug, m.slug) }}"
                  class="text-xs text-brand-600 hover:underline">比較</a>
             </td>
           </tr>
@@ -780,11 +780,6 @@
           {% endif %}
         {% endfor %}
       </select>
-      <label for="tx-price-class" class="text-sm text-slate-600">価格区分:</label>
-      <select id="tx-price-class" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm">
-        <option value="01">取引価格</option>
-        <option value="02">成約価格</option>
-      </select>
       <span id="tx-filter-count" class="text-xs text-slate-400"></span>
     </div>
     <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -804,7 +799,7 @@
           </tr>
         </thead>
         <tbody id="tx-tbody" class="divide-y divide-slate-100">
-          {% for tx in detail.recent_transactions %}
+          {% for tx in detail.recent_transactions[:20] %}
           <tr class="hover:bg-slate-50">
             <td class="px-4 py-3 whitespace-nowrap text-slate-600">{{ tx.period_label or quarter_label(tx.trade_year, tx.trade_quarter) }}</td>
             <td class="px-4 py-3">{{ tx.property_type or '—' }}</td>
@@ -823,7 +818,7 @@
     </div>
     <div class="flex justify-center gap-3 mt-4 no-print" id="tx-pagination">
       <button type="button" id="tx-prev" class="rounded-lg border border-slate-200 px-4 py-2 text-sm disabled:opacity-40" disabled>前へ</button>
-      <span id="tx-page-info" class="text-sm text-slate-500 self-center">1ページ目</span>
+      <span id="tx-page-info" class="text-sm text-slate-500 self-center">1ページ</span>
       <button type="button" id="tx-next" class="rounded-lg border border-slate-200 px-4 py-2 text-sm">次へ</button>
     </div>
   </div>
@@ -1025,11 +1020,14 @@
 </section>
 </article>
 
+{# グラフ・取引事例の絞り込み・相場シミュレーターの生成（tools/build_custom_overlays.py）が読むデータ。1 回だけ埋め込む #}
+<script type="application/json" id="muni-data">{{ detail.model_dump() | tojson | safe }}</script>
 <script>
   document.addEventListener("DOMContentLoaded", function () {
-    initMunicipalityCharts({{ detail.model_dump() | tojson | safe }});
+    var muniData = readPageData("muni-data") || {};
+    initMunicipalityCharts(muniData);
     if (typeof initPurchaseInsightCharts === "function") {
-      initPurchaseInsightCharts({{ detail.model_dump() | tojson | safe }});
+      initPurchaseInsightCharts(muniData);
     }
     {% if detail.land_prices and detail.land_prices.point_count > 0 %}
     initLandPriceMap("{{ detail.prefecture_slug }}", "{{ detail.slug }}", {{ detail.land_prices.latest_year }});

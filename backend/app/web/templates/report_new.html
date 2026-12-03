@@ -13,32 +13,15 @@
 
 <section class="max-w-3xl mx-auto px-4 py-10">
   <div class="rounded-2xl border border-slate-200 bg-white p-6 md:p-8 shadow-sm">
-    <form id="report-form" action="/report/preview" method="get">
-      <input type="hidden" name="prefecture_slug" value="">
-      <input type="hidden" name="municipality_slug" value="">
-
-      <label class="block text-sm font-medium text-slate-700 mb-2" for="report-search">対象エリア（市区町村）</label>
-      <div class="relative mb-4">
-        <input type="text" id="report-search" placeholder="例: 渋谷区、横浜市西区"
-               value="{{ default_area }}"
-               autocomplete="off"
-               class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100">
-        <div id="report-results" class="mt-1 rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm"></div>
-      </div>
-
-      <div id="report-selected" class="hidden mb-6 rounded-lg bg-brand-50 border border-brand-200 px-4 py-3 text-sm">
-        <span class="text-brand-700">選択中: </span>
-        <span id="report-selected-label" class="font-medium text-brand-900"></span>
-      </div>
-
-      <p class="mb-6 text-sm text-slate-500">エリアを選ぶとレポートページへ移動します。種別（売主／買主／査定）・期間の切り替えと PowerPoint / Word 出力はそのページで行えます。</p>
-
-      <button type="submit"
-              class="w-full rounded-xl bg-brand-600 py-3.5 text-white font-semibold hover:bg-brand-700 transition shadow-sm disabled:opacity-50"
-              id="report-submit" disabled>
-        レポートを開く
-      </button>
-    </form>
+    <label class="block text-sm font-medium text-slate-700 mb-2" for="report-search">対象エリア（市区町村）</label>
+    <div class="relative mb-4" id="report-search-wrap">
+      <input type="search" id="report-search" placeholder="例: 渋谷区、横浜市西区"
+             value="{{ default_area }}"
+             autocomplete="off"
+             class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100">
+      <div id="report-results" class="search-dropdown hidden" role="listbox" aria-label="市区町村の候補"></div>
+    </div>
+    <p class="text-sm text-slate-500">候補から市区町村を選ぶと、そのエリアのレポートページが開きます。種別（売主向け／買主向け／査定）・期間の切り替えと PowerPoint / Word 出力はレポートページで行えます。</p>
   </div>
 
   <div class="mt-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm text-slate-600">
@@ -61,24 +44,4 @@
   </div>
 </section>
 
-<script>
-  const form = document.getElementById("report-form");
-  const submitBtn = document.getElementById("report-submit");
-  function selected() {
-    return {
-      pref: form.querySelector('[name="prefecture_slug"]').value,
-      muni: form.querySelector('[name="municipality_slug"]').value,
-    };
-  }
-  function checkReady() {
-    const { pref, muni } = selected();
-    submitBtn.disabled = !(pref && muni);
-  }
-  document.getElementById("report-results")?.addEventListener("click", () => setTimeout(checkReady, 50));
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const { pref, muni } = selected();
-    if (pref && muni) location.href = `/report/${pref}/${muni}`;
-  });
-</script>
 {% endblock %}

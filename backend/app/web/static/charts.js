@@ -14,7 +14,13 @@
   }
 
   function quarterLabel(year, quarter) {
-    return `${year} Q${quarter}`;
+    return `${year}年${(quarter - 1) * 3 + 1}-${quarter * 3}月`;
+  }
+
+  // 年ラベル。集計途中の年は「2025年（9月まで）」のように確定済みの範囲を添える
+  function yearLabel(row) {
+    const q = row.quarters == null ? 4 : row.quarters;
+    return q < 4 ? `${row.trade_year}年（${q * 3}月まで）` : `${row.trade_year}年`;
   }
 
   function toManYen(value) {
@@ -182,7 +188,7 @@
     }
 
     if (yearly.length) {
-      const yLabels = yearly.map((r) => `${r.trade_year}年`);
+      const yLabels = yearly.map(yearLabel);
 
       createChart("chart-yearly-count", {
         type: "bar",
@@ -432,7 +438,7 @@
       createChart("chart-pref-yearly-count", {
         type: "line",
         data: {
-          labels: yearly.map((r) => `${r.trade_year}年`),
+          labels: yearly.map(yearLabel),
           datasets: [
             {
               label: "取引件数",
@@ -457,7 +463,7 @@
       createChart("chart-pref-yearly-price", {
         type: "line",
         data: {
-          labels: yearly.map((r) => `${r.trade_year}年`),
+          labels: yearly.map(yearLabel),
           datasets: [
             {
               label: "平均取引価格",
@@ -624,7 +630,7 @@
     const landYearly = data.land_price_yearly || [];
 
     if (yearly.length) {
-      const labels = yearly.map((r) => `${r.trade_year}年`);
+      const labels = yearly.map(yearLabel);
 
       createChart("chart-home-volume", {
         type: "bar",
@@ -766,11 +772,11 @@
       createChart("chart-compare-yearly", {
         type: "line",
         data: {
-          labels: years.map((y) => `${y}年`),
+          labels: years.map((y) => yearLabel(leftMap[y] || rightMap[y])),
           datasets: [
             {
               label: left.name_ja || "エリア A",
-              data: years.map((y) => toManYen(leftMap[y]?.trade_price_avg)),
+              data: years.map((y) => leftMap[y]?.transaction_count ?? null),
               borderColor: "#0284c7",
               backgroundColor: "rgba(2, 132, 199, 0.1)",
               fill: false,
@@ -779,7 +785,7 @@
             },
             {
               label: right.name_ja || "エリア B",
-              data: years.map((y) => toManYen(rightMap[y]?.trade_price_avg)),
+              data: years.map((y) => rightMap[y]?.transaction_count ?? null),
               borderColor: "#f59e0b",
               backgroundColor: "rgba(245, 158, 11, 0.1)",
               fill: false,
@@ -789,12 +795,12 @@
           ],
         },
         options: {
-          ...baseOptions("万円"),
+          ...baseOptions("件"),
           plugins: {
             ...baseOptions().plugins,
             title: {
               display: true,
-              text: "年平均取引価格の比較",
+              text: "年間取引件数の比較",
               font: { size: 14, weight: "600" },
             },
             tooltip: {
@@ -802,7 +808,7 @@
                 label(ctx) {
                   const v = ctx.parsed.y;
                   return v != null
-                    ? `${ctx.dataset.label}: ${v.toLocaleString()}万円`
+                    ? `${ctx.dataset.label}: ${v.toLocaleString()}件`
                     : `${ctx.dataset.label}: —`;
                 },
               },
@@ -833,8 +839,8 @@
             {
               label: left.name_ja || "エリア A",
               data: years.map((y) => leftMap[y]?.avg_unit_price ?? null),
-              borderColor: "#10b981",
-              backgroundColor: "rgba(16, 185, 129, 0.1)",
+              borderColor: "#0284c7",
+              backgroundColor: "rgba(2, 132, 199, 0.1)",
               fill: false,
               tension: 0.25,
               pointRadius: 3,
@@ -842,9 +848,8 @@
             {
               label: right.name_ja || "エリア B",
               data: years.map((y) => rightMap[y]?.avg_unit_price ?? null),
-              borderColor: "#059669",
-              borderDash: [6, 4],
-              backgroundColor: "rgba(5, 150, 105, 0.08)",
+              borderColor: "#f59e0b",
+              backgroundColor: "rgba(245, 158, 11, 0.1)",
               fill: false,
               tension: 0.25,
               pointRadius: 3,
@@ -986,7 +991,7 @@
     const yearly = data.yearly_stats || [];
     if (!yearly.length) return;
 
-    const labels = yearly.map((r) => `${r.trade_year}年`);
+    const labels = yearly.map(yearLabel);
 
     createChart("chart-district-volume", {
       type: "bar",

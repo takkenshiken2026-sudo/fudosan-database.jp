@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.routes import router as api_router
+from app.web.data_routes import router as data_router
 from app.db import init_db
 from app.web.routes import router as web_router, templates
 from app.web.seo import seo_not_found
@@ -22,6 +23,7 @@ app = FastAPI(
 static_dir = Path(__file__).resolve().parent / "web" / "static"
 app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 app.include_router(api_router)
+app.include_router(data_router)
 app.include_router(web_router)
 
 

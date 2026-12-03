@@ -31,7 +31,16 @@ PROPERTY_TYPE_TO_SIM = {
 BUILDING_YEAR_RE = re.compile(r"(19|20)\d{2}")
 
 
+MUNI_DATA_RE = re.compile(
+    r'<script type="application/json" id="muni-data">(.*?)</script>', re.S
+)
+
+
 def extract_chart_data(html: str) -> dict:
+    m = MUNI_DATA_RE.search(html)
+    if m:
+        return json.loads(m.group(1))
+    # 旧形式（initMunicipalityCharts({...}) に直接埋め込み）
     marker = "initMunicipalityCharts("
     start = html.index(marker) + len(marker)
     depth = 0

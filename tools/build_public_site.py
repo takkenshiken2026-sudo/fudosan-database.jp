@@ -383,6 +383,7 @@ def build(*, full: bool = False, db_path: Path | None = None, jobs: int = 1, res
 
     _write_404(client)
     _write_volume_redirect()
+    _write_static_data(full=full)
 
     # 存在するコアページは必ずサイトマップへ（部分再生成でも欠落させない）
     for core in CORE_PATHS:
@@ -418,6 +419,50 @@ def build(*, full: bool = False, db_path: Path | None = None, jobs: int = 1, res
             "Note: district/station pages are omitted (use --full). "
             "Sitemap lists only generated pages."
         )
+
+
+def _write_json(path: Path, data) -> None:
+    import json
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
+def _write_static_data(*, full: bool) -> None:
+    """検索・地価地図・エリア比較のデータを /data/ に書き出す（GitHub Pages に API が無いため）。
+
+    中身は app/web/static_data.py。開発サーバーでは同じ URL を data_routes.py が返す。
+    """
+    from app.db import SessionLocal
+    from app.reinfolib.market_summary import get_all_type_summaries
+    from app.web import static_data
+
+    data = OUT / "data"
+    if data.exists():
+        shutil.rmtree(data)
+    db = SessionLocal()
+    try:
+        index = static_data.municipality_index(db)
+        shard_counts = {}
+        if full:  # 地区・駅のページを生成したときだけ、検索対象に含める
+            for kind, shards in (
+                ("districts", static_data.district_shards(db)),
+                ("stations", static_data.station_shards(db)),
+            ):
+                for key, items in shards.items():
+                    _write_json(data / "search" / kind / f"{key}.json", items)
+                shard_counts[kind] = len(shards)
+                index[f"{kind}_keys"] = sorted(shards)  # 存在するファイルだけ読みに行くための一覧
+        _write_json(data / "search" / "municipalities.json", index)
+        get_all_type_summaries(db)  # 全市区町村の相場をまとめて計算しておく（個別計算より速い）
+        n = 0
+        for pref, muni in static_data.iter_municipalities(db):
+            _write_json(data / "land" / pref.slug / f"{muni.slug}.json", static_data.land_points(db, muni.code))
+            _write_json(data / "compare" / pref.slug / f"{muni.slug}.json", static_data.compare_side(db, pref, muni))
+            n += 1
+        print(f"Static data: {n} municipalities, search shards {shard_counts or '(municipalities only)'}")
+    finally:
+        db.close()
 
 
 def _write_volume_redirect() -> None:

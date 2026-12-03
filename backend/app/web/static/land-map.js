@@ -11,9 +11,9 @@
       maxZoom: 18,
     }).addTo(map);
 
-    const yearParam = year ? `&year=${year}` : "";
-    fetch(`/api/municipalities/${prefSlug}/${muniSlug}/land-prices?limit=300${yearParam}`)
-      .then((r) => r.json())
+    // 最新の調査年の地点（静的ファイル。GitHub Pages には /api が無い）
+    fetch(`/data/land/${prefSlug}/${muniSlug}.json`)
+      .then((r) => (r.ok ? r.json() : []))
       .then((points) => {
         if (!points.length) return;
         const bounds = [];
