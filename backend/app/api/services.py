@@ -46,6 +46,13 @@ from app.db import (
     TradeTransaction,
 )
 from app.reinfolib.district_pages import DISTRICT_MIN_TRANSACTIONS, district_area_slug
+from app.reinfolib.market_summary import (
+    complete_filter,
+    get_all_type_summaries,
+    get_type_summary,
+    mark_partial_year,
+    representative,
+)
 from app.reinfolib.purchase_insights import get_purchase_insights, renovation_from_raw
 from app.estat.municipality_insights import get_municipality_estat_insights
 from app.api.value_insights import build_cross_metrics, get_similar_municipalities
@@ -367,11 +374,8 @@ def get_home_highlights(db: Session) -> HomeHighlights:
     prefectures = list_prefectures(db)
     total_tx = sum(p.total_transactions for p in prefectures)
     muni_count = sum(p.municipality_count for p in prefectures)
-    top_by_price = _enrich_ranking_yoy(db, get_rankings(db, sort="price", limit=10))
+    top_by_price = get_feature_rankings(db, kind="price", limit=10)
     top_by_yoy = get_feature_rankings(db, kind="price-growth", limit=10)
-    for item in top_by_yoy:
-        if item.yoy_price_change_pct is None and item.metric_value is not None:
-            item.yoy_price_change_pct = float(item.metric_value)
     gainers, losers, land_year = get_land_price_change_rankings(db, limit=10)
     return HomeHighlights(
         top_by_volume=get_rankings(db, sort="volume", limit=10),
@@ -441,7 +445,10 @@ def get_home_chart_data(db: Session) -> HomeChartData:
             func.sum(MunicipalityTradeStat.transaction_count).label("cnt"),
             func.sum(MunicipalityTradeStat.trade_price_sum).label("psum"),
         )
-        .where(MunicipalityTradeStat.price_classification == "01")
+        .where(
+            MunicipalityTradeStat.price_classification == "01",
+            complete_filter(db, MunicipalityTradeStat.trade_year, MunicipalityTradeStat.trade_quarter),
+        )
         .group_by(
             MunicipalityTradeStat.municipality_code,
             MunicipalityTradeStat.trade_year,
@@ -474,10 +481,18 @@ def get_home_chart_data(db: Session) -> HomeChartData:
             cur.yoy_transaction_pct = (
                 (cur.transaction_count - prev.transaction_count) / prev.transaction_count * 100
             )
+    mark_partial_year(db, yearly)
 
-    prefectures = _enrich_prefecture_price_stats(db, list_prefectures(db))
-    with_price = [p for p in prefectures if p.avg_price]
-    top_price = sorted(with_price, key=lambda p: p.avg_price or 0, reverse=True)[:10]
+    # 都道府県の価格・前年比も、中古マンションの中央値と同種別の前年比で比べる
+    # （種別混合の平均では、富山県 +44% のような構成比の変化による見かけの変動が出ていた）
+    prefectures = list_prefectures(db)
+    _, pref_summaries = get_all_type_summaries(db)
+    for p in prefectures:
+        m = pref_summaries.get(p.code).mansion if pref_summaries.get(p.code) else None
+        p.median_price = m.median_price if m and m.count >= 30 else None
+        p.yoy_price_change_pct = m.yoy_pct if m and m.count >= 30 else None
+    with_price = [p for p in prefectures if p.median_price]
+    top_price = sorted(with_price, key=lambda p: p.median_price or 0, reverse=True)[:10]
     top_yoy = sorted(
         [p for p in prefectures if p.yoy_price_change_pct is not None],
         key=lambda p: p.yoy_price_change_pct or 0,
@@ -735,11 +750,11 @@ def search_districts(
         .order_by(func.count(TradeTransaction.id).desc())
         .limit(limit)
     ).all()
-    used_by_muni: dict[str, set[str]] = {}
+    used_by_muni: dict[tuple[str, str], set[str]] = {}
     result: list[DistrictSearchResult] = []
     for row in rows:
         muni_slug = row[3]
-        used = used_by_muni.setdefault(muni_slug, set())
+        used = used_by_muni.setdefault((row[4], muni_slug), set())
         result.append(
             DistrictSearchResult(
                 code=row[0],
@@ -954,6 +969,7 @@ def get_prefecture_chart_data(
         .where(
             Municipality.prefecture_code == prefecture.code,
             MunicipalityTradeStat.price_classification == "01",
+            complete_filter(db, MunicipalityTradeStat.trade_year, MunicipalityTradeStat.trade_quarter),
         )
         .group_by(MunicipalityTradeStat.trade_year)
         .order_by(MunicipalityTradeStat.trade_year)
@@ -966,6 +982,7 @@ def get_prefecture_chart_data(
         )
         for row in rows
     ]
+    mark_partial_year(db, yearly)
     top = sorted(municipalities, key=lambda m: m.total_transactions, reverse=True)[:12]
     return PrefectureChartData(
         yearly_stats=yearly,
@@ -984,6 +1001,7 @@ def get_municipality_detail(
         .where(
             MunicipalityTradeStat.municipality_code == municipality.code,
             MunicipalityTradeStat.price_classification == "01",
+            complete_filter(db, MunicipalityTradeStat.trade_year, MunicipalityTradeStat.trade_quarter),
         )
         .order_by(
             MunicipalityTradeStat.trade_year.asc(),
@@ -992,7 +1010,8 @@ def get_municipality_detail(
     ).all()
     quarterly_chart = _aggregate_quarterly_stats(stat_rows)
     quarterly_stats = list(reversed(quarterly_chart[-12:]))
-    yearly_stats = _aggregate_yearly_stats(quarterly_chart)
+    yearly_stats = mark_partial_year(db, _aggregate_yearly_stats(quarterly_chart))
+    type_summary = get_type_summary(db, municipality.code)
 
     latest_year = meta.latest_year if meta else None
     latest_quarter = meta.latest_quarter if meta else None
@@ -1017,7 +1036,9 @@ def get_municipality_detail(
         db, municipality.code, min_trade_year=min_trade_year
     )
 
-    yoy = _compute_yoy_change(yearly_stats)
+    # 前年比は種別を混ぜた平均ではなく、同じ種別の中央値どうしで比べる（market_summary 参照）
+    rep = representative(type_summary)
+    yoy = rep.yoy_pct if rep else None
     related = get_related_municipalities(db, prefecture.code, municipality.code)
 
     def to_stat(row: MunicipalityTradeStat) -> StatBucket:
@@ -1075,6 +1096,7 @@ def get_municipality_detail(
         purchase_insights=purchase_insights,
         estat_insights=estat_insights,
         cross_metrics=cross_metrics,
+        type_summary=type_summary,
     )
 
 
@@ -1189,6 +1211,7 @@ def _municipality_to_compare_side(
         yoy_price_change_pct=detail.yoy_price_change_pct,
         land_prices=detail.land_prices,
         land_price_yearly=detail.land_price_yearly,
+        type_summary=detail.type_summary,
     )
 
 

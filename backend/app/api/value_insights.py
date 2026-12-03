@@ -203,9 +203,9 @@ def get_feature_rankings(
     if kind == "volume":
         return _page_meta_rankings(db, sort="volume", limit=limit)
     if kind == "price":
-        return _page_meta_rankings(db, sort="price", limit=limit)
+        return _mansion_rankings(db, metric="price", limit=limit)
     if kind == "price-growth":
-        return _price_growth_rankings(db, limit=limit)
+        return _mansion_rankings(db, metric="growth", limit=limit)
     if kind == "land-price-growth":
         return _land_price_growth_rankings(db, limit=limit)
     if kind == "land-price":
@@ -265,16 +265,16 @@ FEATURE_RANKING_META: dict[str, dict[str, str]] = {
         "tab": "取引件数",
     },
     "price": {
-        "title": "平均価格ランキング",
-        "description": "平均取引価格が高い市区町村",
-        "metric_label": "平均価格",
-        "tab": "平均価格",
+        "title": "中古マンション価格ランキング",
+        "description": "中古マンションの取引価格（中央値）が高い市区町村。直近3年・30件以上の市区町村が対象",
+        "metric_label": "価格（中央値）",
+        "tab": "マンション価格",
     },
     "price-growth": {
-        "title": "価格上昇率ランキング",
-        "description": "直近2年の平均取引価格の上昇率が高い市区町村",
-        "metric_label": "価格上昇率",
-        "tab": "価格上昇率",
+        "title": "中古マンション価格上昇率ランキング",
+        "description": "中古マンションの㎡単価（中央値）の前年比が高い市区町村。直近1年と前年同期をそれぞれ20件以上で比較",
+        "metric_label": "前年比",
+        "tab": "マンション上昇率",
     },
     "land-price": {
         "title": "地価公示ランキング",
@@ -390,65 +390,41 @@ def ranking_tabs() -> list[tuple[str, str]]:
     return [(key, meta["tab"]) for key, meta in FEATURE_RANKING_META.items()]
 
 
-def _price_growth_rankings(db: Session, *, limit: int) -> list[RankingItem]:
-    yearly = (
-        select(
-            MunicipalityTradeStat.municipality_code,
-            MunicipalityTradeStat.trade_year,
-            func.sum(MunicipalityTradeStat.transaction_count).label("cnt"),
-            func.sum(MunicipalityTradeStat.trade_price_sum).label("psum"),
-        )
-        .where(
-            MunicipalityTradeStat.price_classification == "01",
-            MunicipalityTradeStat.property_type != "",
-            MunicipalityTradeStat.property_type.isnot(None),
-        )
-        .group_by(
-            MunicipalityTradeStat.municipality_code,
-            MunicipalityTradeStat.trade_year,
-        )
-        .subquery()
-    )
-    rows = db.execute(
-        select(
-            yearly.c.municipality_code,
-            yearly.c.trade_year,
-            yearly.c.cnt,
-            yearly.c.psum,
-        ).order_by(yearly.c.municipality_code, yearly.c.trade_year)
-    ).all()
+MANSION_RANKING_MIN_SAMPLES = 30
 
-    by_code: dict[str, list[tuple[int, int, float]]] = {}
-    for code, year, cnt, psum in rows:
-        if not cnt or not psum:
-            continue
-        by_code.setdefault(code, []).append((int(year), int(cnt), float(psum)))
 
-    growth: list[tuple[str, float, int, float]] = []
-    for code, series in by_code.items():
-        if len(series) < 2:
-            continue
-        series.sort(key=lambda x: x[0])
-        prev_year, prev_cnt, prev_sum = series[-2]
-        cur_year, cur_cnt, cur_sum = series[-1]
-        if cur_year - prev_year != 1:
-            continue
-        if prev_cnt < 80 or cur_cnt < 80:
-            continue
-        prev_avg = prev_sum / prev_cnt
-        cur_avg = cur_sum / cur_cnt
-        if prev_avg <= 0:
-            continue
-        pct = (cur_avg - prev_avg) / prev_avg * 100
-        growth.append((code, pct, cur_cnt, cur_avg))
+def _mansion_rankings(db: Session, *, metric: str, limit: int) -> list[RankingItem]:
+    """中古マンションの中央値・同種別前年比によるランキング（market_summary 参照）。
 
-    growth.sort(key=lambda x: x[1], reverse=True)
-    return _hydrate_ranking_items(
+    以前は全種別を混ぜた取引総額の平均を使っており、大型取引 1 件で順位が入れ替わっていた。
+    """
+    from app.reinfolib.market_summary import get_all_type_summaries
+
+    summaries, _ = get_all_type_summaries(db)
+    rows: list[tuple[str, float, int, float]] = []
+    for code, summary in summaries.items():
+        m = summary.mansion
+        if not m or m.count < MANSION_RANKING_MIN_SAMPLES:
+            continue
+        if metric == "price" and m.median_price:
+            rows.append((code, m.median_price, m.count, m.median_unit_price or 0.0))
+        elif metric == "growth" and m.yoy_pct is not None:
+            rows.append((code, m.yoy_pct, m.count, m.median_unit_price or 0.0))
+    rows.sort(key=lambda r: r[1], reverse=True)
+    items = _hydrate_ranking_items(
         db,
-        growth[:limit],
-        metric_unit="%",
-        metric_label="価格上昇率",
+        rows[:limit],
+        metric_unit="円" if metric == "price" else "%",
+        metric_label="価格（中央値）" if metric == "price" else "前年比",
+        secondary_is_unit_price=True,
     )
+    for item in items:
+        m = summaries[item.code].mansion
+        item.secondary_label = "㎡単価（中央値）"
+        item.median_price = m.median_price
+        item.yoy_price_change_pct = m.yoy_pct
+        item.sample_count = m.count
+    return items
 
 
 def _land_price_growth_rankings(db: Session, *, limit: int) -> list[RankingItem]:

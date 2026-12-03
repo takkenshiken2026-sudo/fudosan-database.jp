@@ -43,6 +43,8 @@ class YearlyStat(BaseModel):
     trade_price_avg: Optional[float] = None
     unit_price_avg: Optional[float] = None
     yoy_transaction_pct: Optional[float] = None
+    # 集計が確定している四半期数（最新年が集計途中なら 4 未満）。グラフの年ラベルに使う。
+    quarters: int = 4
 
 
 class PrefectureChartData(BaseModel):
@@ -78,6 +80,7 @@ class RankingItem(BaseModel):
     secondary_value: Optional[float] = None
     secondary_label: Optional[str] = None
     sample_count: Optional[int] = None
+    median_price: Optional[float] = None  # 中古マンション価格の中央値（直近12四半期）
 
 
 class LandPriceSummary(BaseModel):
@@ -352,6 +355,28 @@ class StationMunicipalityPrice(BaseModel):
     matched_point_count: int = 0
 
 
+class MarketTypeStat(BaseModel):
+    """物件種別ごとの相場（確定済み直近12四半期の中央値）。"""
+
+    kind: str  # mansion / land / house
+    label: str
+    count: int = 0
+    median_price: Optional[float] = None
+    median_unit_price: Optional[float] = None  # 円/㎡
+    median_tsubo_price: Optional[float] = None  # 円/坪
+    yoy_pct: Optional[float] = None  # 同じ種別の直近4四半期 vs 前年同期
+    yoy_basis: str = ""
+
+
+class TypeMarketSummary(BaseModel):
+    period_label: str = ""
+    yoy_label: str = ""
+    complete_through: str = ""  # 集計が確定している最新四半期
+    mansion: Optional[MarketTypeStat] = None
+    land: Optional[MarketTypeStat] = None
+    house: Optional[MarketTypeStat] = None
+
+
 class MunicipalityDetail(BaseModel):
     code: str
     name_ja: str
@@ -377,6 +402,7 @@ class MunicipalityDetail(BaseModel):
     purchase_insights: Optional[PurchaseInsights] = None
     estat_insights: Optional[MunicipalityEstatInsights] = None
     cross_metrics: list[CrossMetric] = []
+    type_summary: Optional[TypeMarketSummary] = None
 
 
 class CompareSide(BaseModel):
@@ -392,6 +418,7 @@ class CompareSide(BaseModel):
     yoy_price_change_pct: Optional[float] = None
     land_prices: Optional[LandPriceSummary] = None
     land_price_yearly: list[LandPriceYearlyStat] = []
+    type_summary: Optional[TypeMarketSummary] = None
 
 
 class CompareView(BaseModel):
