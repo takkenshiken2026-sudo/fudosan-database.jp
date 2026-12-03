@@ -27,7 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
-from app.web.static_data import reading, romaji, shard_key  # noqa: E402
+from app.web.static_data import municipality_reading, reading, romaji, shard_key  # noqa: E402
 
 MUNI_RE = re.compile(
     r'initMunicipalityCharts\(\{"code": "(\d+)", "name_ja": "((?:[^"\\]|\\.)*)", "slug": "([a-z0-9-]+)", '
@@ -94,8 +94,10 @@ def build(site: Path) -> dict[str, int]:
 
     # 市区町村と都道府県（static_data.municipality_index と同じ形）
     munis.sort(key=lambda r: r[0])
-    items = [[name, pref_name, pref_slug, slug, count, reading(name), romaji(name)]
-             for _code, name, slug, _pc, pref_name, pref_slug, count in munis]
+    items = []
+    for code, name, slug, _pc, pref_name, pref_slug, count in munis:
+        kana = municipality_reading(code, name)
+        items.append([name, pref_name, pref_slug, slug, count, kana, romaji(kana)])
     prefs: dict[str, tuple[str, str]] = {}
     for _code, _name, _slug, pref_code, pref_name, pref_slug, _count in munis:
         prefs.setdefault(pref_code, (pref_name, pref_slug))

@@ -14,8 +14,11 @@ GitHub Pages には /api/... の受け口が無いため、検索・地価地図
 
 from __future__ import annotations
 
+import json
 import re
 from collections import defaultdict
+from functools import lru_cache
+from pathlib import Path
 from typing import Any, Iterator, Optional
 
 from pykakasi import kakasi
@@ -40,6 +43,26 @@ _to_roman = _kks_r.getConverter()
 def reading(text: str) -> str:
     """ひらがな読み（検索用。漢字の読みは機械変換なので完全ではない）。"""
     return _to_hira.do(text or "")
+
+
+@lru_cache(maxsize=1)
+def _official_kana() -> dict:
+    """日本郵便の郵便番号データ由来の市区町村の読み（tools/build_municipality_kana.py で生成）。"""
+    path = Path(__file__).with_name("municipality_kana.json")
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {"by_code": {}, "by_pref_name": {}}
+
+
+def municipality_reading(code: str, name: str) -> str:
+    """市区町村のひらがな読み。公式の読みが無いものだけ機械変換にする。"""
+    kana = _official_kana()
+    return (
+        kana["by_code"].get(code)
+        or kana["by_pref_name"].get((code or "")[:2] + name)
+        or reading(name)
+    )
 
 
 def romaji(text: str) -> str:
@@ -75,8 +98,9 @@ def municipality_index(db: Session) -> dict[str, Any]:
         if not slug or not pref_slug:
             continue
         # [名前, 都道府県名, 都道府県slug, slug, 累計件数, 読み, ローマ字]
+        kana = municipality_reading(code, name)
         items.append(
-            [name, pref_name, pref_slug, slug, int(count or 0), reading(name), romaji(name)]
+            [name, pref_name, pref_slug, slug, int(count or 0), kana, romaji(kana)]
         )
     prefs = [
         [p.name_ja, p.slug, reading(p.name_ja), romaji(p.name_ja)]
