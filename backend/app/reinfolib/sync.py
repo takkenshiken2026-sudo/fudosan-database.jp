@@ -24,6 +24,7 @@ from app.reinfolib.client import (
     parse_int,
 )
 from app.reinfolib.prefectures import PREFECTURES
+from app.utils.names import full_municipality_name
 
 
 def seed_prefectures(db: Session) -> int:
@@ -68,7 +69,7 @@ def sync_municipalities(db: Session, client: ReinfolibClient) -> dict[str, int]:
                 code=municipality_code
             )
             municipality.prefecture_code = code
-            municipality.name_ja = name_ja
+            municipality.name_ja = full_municipality_name(municipality_code, name_ja)
             municipality.name_en = row.get("name_en")
             municipality.slug = municipality.slug or municipality_code
             db.add(municipality)

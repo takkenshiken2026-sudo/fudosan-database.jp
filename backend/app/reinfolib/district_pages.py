@@ -154,9 +154,11 @@ def list_publishable_district_rows(db: Session) -> list[tuple[str, str, str, str
     ).all()
 
     result: list[tuple[str, str, str, str, str]] = []
-    used_by_muni: dict[str, set[str]] = {}
+    # 市区町村 slug は都道府県をまたいで重複する（例: 横浜市中区と名古屋市中区はともに naka-ku）。
+    # 重複判定を市区町村 slug だけで行うと、ページ側（市区町村ごとに判定）と URL が食い違い 404 になる。
+    used_by_muni: dict[tuple[str, str], set[str]] = {}
     for pref_slug, muni_slug, code, name in rows:
-        used = used_by_muni.setdefault(muni_slug, set())
+        used = used_by_muni.setdefault((pref_slug, muni_slug), set())
         area_slug = district_area_slug(name, code, used=used)
         result.append((pref_slug, muni_slug, area_slug, code, name))
     return result

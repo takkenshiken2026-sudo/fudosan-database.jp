@@ -258,6 +258,11 @@ def init_db() -> None:
         db_path = settings.database_url.replace("sqlite:///", "", 1)
         Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     Base.metadata.create_all(bind=engine)
+    # 政令指定都市の区名を「横浜市中区」形式に揃える（冪等。URL は変えない）
+    from app.utils.names import apply_designated_city_names
+
+    with SessionLocal() as db:
+        apply_designated_city_names(db)
 
 
 def get_db():
