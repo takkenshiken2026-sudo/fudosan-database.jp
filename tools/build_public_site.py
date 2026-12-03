@@ -268,7 +268,9 @@ def _write_404(client) -> None:
     (OUT / "404.html").write_text(html, encoding="utf-8")
 
 
-def _render_paths_chunk(paths: list[str], env: dict[str, str]) -> list[tuple[str, str]]:
+def _render_paths_chunk(
+    paths: list[str], env: dict[str, str]
+) -> list[tuple[str, str | None, int]]:
     for key, value in env.items():
         os.environ[key] = value
     sys.path.insert(0, str(BACKEND))
@@ -276,11 +278,13 @@ def _render_paths_chunk(paths: list[str], env: dict[str, str]) -> list[tuple[str
     from app.main import app
 
     client = TestClient(app, base_url=env["SITE_URL"])
-    out: list[tuple[str, str]] = []
+    out: list[tuple[str, str | None, int]] = []
     for path in paths:
         response = client.get(path, follow_redirects=True)
         if response.status_code == 200:
-            out.append((path, response.text))
+            out.append((path, response.text, 200))
+        else:
+            out.append((path, None, response.status_code))
     return out
 
 
@@ -323,6 +327,7 @@ def build(*, full: bool = False, db_path: Path | None = None, jobs: int = 1, res
     chunks = [paths[i : i + chunk_size] for i in range(0, total, chunk_size)] if paths else []
 
     ok_paths: list[str] = []
+    failed: list[tuple[str, int]] = []
     t0 = time.time()
     processed = 0
 
@@ -344,7 +349,7 @@ def build(*, full: bool = False, db_path: Path | None = None, jobs: int = 1, res
         for i, path in enumerate(paths, 1):
             response = client.get(path, follow_redirects=True)
             if response.status_code != 200:
-                print(f"  skip {path} ({response.status_code})")
+                failed.append((path, response.status_code))
                 continue
             target = _path_to_file(path)
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -363,7 +368,10 @@ def build(*, full: bool = False, db_path: Path | None = None, jobs: int = 1, res
                 for chunk in chunks
             }
             for fut in as_completed(futures):
-                for path, html in fut.result():
+                for path, html, status in fut.result():
+                    if html is None:
+                        failed.append((path, status))
+                        continue
                     target = _path_to_file(path)
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_text(html, encoding="utf-8")
@@ -398,6 +406,13 @@ def build(*, full: bool = False, db_path: Path | None = None, jobs: int = 1, res
         print(f"Warning: simulator overlay build skipped ({exc})")
 
     print(f"Done: {len(set(ok_paths))} HTML files, sitemap {sitemap_count} URLs → {OUT}")
+    if failed:
+        # 生成に失敗したページは黙って捨てず、必ず一覧で知らせる（リンク切れの原因になるため）。
+        print(f"Warning: {len(failed)} pages failed to render:")
+        for path, status in sorted(failed)[:50]:
+            print(f"  {status} {path}")
+        if len(failed) > 50:
+            print(f"  ... and {len(failed) - 50} more")
     if not full:
         print(
             "Note: district/station pages are omitted (use --full). "
