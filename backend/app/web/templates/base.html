@@ -47,8 +47,9 @@
   <script type="application/ld+json">{{ seo.json_ld | safe }}</script>
 
   {# 生成済みの CSS（tools/build_css.sh）。以前はブラウザで CSS を組み立てるスクリプトを読んでいた #}
-  <link rel="stylesheet" href="{{ static_url('tailwind.css') }}">
+  {# site.css を先に読む。Tailwind の hidden / md:hidden などが site.css の display 指定より優先されるように（CDN 版と同じ順） #}
   <link rel="stylesheet" href="{{ static_url('site.css') }}">
+  <link rel="stylesheet" href="{{ static_url('tailwind.css') }}">
   <script src="{{ static_url('site.js') }}" defer></script>
   {% block head %}{% endblock %}
 </head>

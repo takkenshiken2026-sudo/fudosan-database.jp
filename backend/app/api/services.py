@@ -776,6 +776,28 @@ def search_districts(
     return result
 
 
+def _report_type_summary(ts) -> Optional[dict]:
+    if not ts:
+        return None
+    out: dict = {"periodLabel": ts.period_label, "yoyLabel": ts.yoy_label}
+    for kind in ("mansion", "land", "house"):
+        st = getattr(ts, kind)
+        out[kind] = (
+            {
+                "label": st.label,
+                "count": st.count,
+                "medianPrice": st.median_price,
+                "medianUnit": st.median_unit_price,
+                "medianTsubo": st.median_tsubo_price,
+                "yoyPct": st.yoy_pct,
+                "yoyBasis": st.yoy_basis,
+            }
+            if st
+            else None
+        )
+    return out
+
+
 def build_report_payload(detail: MunicipalityDetail) -> dict:
     """レポートページに埋め込むデータ（JSON）を組み立てる。
 
@@ -801,17 +823,19 @@ def build_report_payload(detail: MunicipalityDetail) -> dict:
         "prefectureSlug": detail.prefecture_slug,
         "slug": detail.slug,
         "totalTransactions": detail.total_transactions,
-        "recentAvgPrice": detail.recent_avg_price,
         "latestYear": detail.latest_year,
         "latestQuarter": detail.latest_quarter,
-        "yoyPriceChangePct": detail.yoy_price_change_pct,
         "statsUpdatedAt": updated,
+        # 種別ごとの相場（中央値）。種別を混ぜた平均価格は、土地・戸建・マンションの
+        # 構成比で動いてしまい相場を表さないため、レポートには載せない。
+        "typeSummary": _report_type_summary(detail.type_summary),
         "yearlyStats": [
             {
                 "year": y.trade_year,
                 "count": y.transaction_count,
-                "avg": y.trade_price_avg,
-                "unit": y.unit_price_avg,
+                "quarters": y.quarters,
+                "mansionUnit": y.mansion_unit_price,
+                "landUnit": y.land_unit_price,
             }
             for y in detail.yearly_stats
         ],

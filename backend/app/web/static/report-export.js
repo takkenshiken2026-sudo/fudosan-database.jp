@@ -51,6 +51,8 @@
   var PROPERTY_HEADERS = ["種別", "件数", "平均価格", "㎡単価"];
   var BRACKET_HEADERS = ["価格帯", "件数"];
   var YEARLY_HEADERS = ["年", "件数", "平均取引価格"];
+  // 「すべての種別」の年次推移は、種別を混ぜた平均価格ではなく種別ごとの㎡単価で示す
+  var YEARLY_ALL_HEADERS = ["年", "件数", "中古マンション㎡単価", "土地㎡単価"];
   var LAND_TREND_HEADERS = ["調査年", "地点数", "平均地価", "前年比"];
 
   // ------------------------------------------------------------------ //
@@ -76,6 +78,8 @@
     if (man >= 1) return nf(man) + "万円";
     return nf(Number(v)) + "円";
   }
+  function formatManPerSqm(v) { return v === null || v === undefined ? "—" : (Number(v) / 10000).toFixed(1) + "万円/㎡"; }
+  function formatManPerTsubo(v) { return v === null || v === undefined ? "—" : nf(Number(v) / 10000) + "万円/坪"; }
   function formatYenPerSqm(v) { return v === null || v === undefined ? "—" : nf(Number(v)) + "円/㎡"; }
   function formatCount(v) { return v === null || v === undefined ? "0" : nf(Number(v)); }
   function formatPercent(v) { return v === null || v === undefined ? "—" : (v > 0 ? "+" : "") + Number(v).toFixed(1) + "%"; }
@@ -97,10 +101,54 @@
     return availableTypes(data).indexOf(pt) >= 0 ? pt : "all";
   }
   function propTypeLabel(pt) { return pt === "all" ? "すべての種別" : pt; }
+  function kindOf(t) {
+    if (!t) return null;
+    if (t.indexOf("マンション") >= 0) return "mansion";
+    if (t === "宅地(土地)") return "land";
+    if (t === "宅地(土地と建物)") return "house";
+    return null;
+  }
+  function yearLabel(o) { return o.year + "年" + (o.quarters && o.quarters < 4 ? "（" + o.quarters * 3 + "月まで）" : ""); }
+
+  // 種別ごとの相場（中央値）。pt が特定の種別ならその種別だけ。
+  function marketStats(data, pt) {
+    var ts = data.typeSummary || {};
+    var kinds = pt === "all" ? ["mansion", "land", "house"] : [kindOf(pt)];
+    return kinds.map(function (k) { return k && ts[k] ? Object.assign({ kind: k }, ts[k]) : null; })
+      .filter(function (st) { return st && (st.medianPrice != null || st.medianTsubo != null); });
+  }
+  function marketValue(st) {
+    if (st.kind === "land") return st.medianTsubo != null ? formatManPerTsubo(st.medianTsubo) : formatManYen(st.medianPrice);
+    return formatManYen(st.medianPrice);
+  }
+  function marketKpiLabel(st) {
+    return st.kind === "land" ? "土地 坪単価（中央値）" : st.label + "価格（中央値）";
+  }
+  function kpiList(data, pt) {
+    var k = [["累計取引件数", formatCount(data.totalTransactions) + "件"]];
+    var st = marketStats(data, pt)[0];
+    if (st) k.push([marketKpiLabel(st), marketValue(st)]);
+    if (data.latestYear) k.push(["最新データ", quarterLabel(data.latestYear, data.latestQuarter || 1)]);
+    return k;
+  }
+  function marketSentence(data, pt) {
+    var stats = marketStats(data, pt);
+    if (!stats.length) return "";
+    var parts = stats.map(function (st) {
+      var bits = [];
+      if (st.kind === "mansion" && st.medianUnit != null) bits.push("㎡単価 " + formatManPerSqm(st.medianUnit));
+      if (st.kind === "land" && st.medianPrice != null) bits.push("1区画 " + formatManYen(st.medianPrice));
+      if (st.yoyPct != null) bits.push("前年比 " + formatPercent(st.yoyPct));
+      return st.label + (st.kind === "land" ? " 坪単価 " : " ") + marketValue(st) + (bits.length ? "（" + bits.join("、") + "）" : "");
+    });
+    var period = (data.typeSummary || {}).periodLabel;
+    return " " + (period ? period + "の" : "直近の") + "相場（取引価格の中央値）は、" + parts.join("、") + "です。";
+  }
 
   function yearlyForType(data, pt) {
-    if (pt === "all") return (data.yearlyStats || []).map(function (y) { return { year: y.year, count: y.count, avg: y.avg, unit: y.unit }; });
-    var byYear = {};
+    if (pt === "all") return (data.yearlyStats || []).map(function (y) { return { year: y.year, count: y.count, quarters: y.quarters, mansionUnit: y.mansionUnit, landUnit: y.landUnit }; });
+    var byYear = {}, quarters = {};
+    (data.yearlyStats || []).forEach(function (y) { quarters[y.year] = y.quarters; });
     (data.propertyStats || []).forEach(function (s) {
       if (s.type !== pt) return;
       var b = byYear[s.year] || (byYear[s.year] = { count: 0, ws: 0, wc: 0, us: 0, uc: 0 });
@@ -110,7 +158,7 @@
     });
     return Object.keys(byYear).map(Number).sort(function (a, b) { return a - b; }).map(function (y) {
       var b = byYear[y];
-      return { year: y, count: b.count, avg: b.wc ? b.ws / b.wc : null, unit: b.uc ? b.us / b.uc : null };
+      return { year: y, count: b.count, quarters: quarters[y], avg: b.wc ? b.ws / b.wc : null, unit: b.uc ? b.us / b.uc : null };
     });
   }
   function propertyMix(data, pt) {
@@ -138,17 +186,17 @@
     return recent.slice(0, RECENT_LIMITS[type]);
   }
   function recentRow(t) {
-    return [t.periodLabel || quarterLabel(t.year, t.quarter), t.type || "—", t.district || "—", areaLabel(t.area), formatManYen(t.price), formatYenPerSqm(t.unit)];
+    // マンションは元データに㎡単価が無いので、価格÷専有面積で出す（サイト内の㎡単価と同じ定義）
+    var unit = t.unit != null ? t.unit : (kindOf(t.type) === "mansion" && t.price && t.area ? t.price / t.area : null);
+    return [t.periodLabel || quarterLabel(t.year, t.quarter), t.type || "—", t.district || "—", areaLabel(t.area), formatManYen(t.price), formatYenPerSqm(unit)];
   }
   function summaryText(type, data, pt) {
     var area = data.area, scope = pt === "all" ? "" : "（" + pt + "）", total = formatCount(data.totalTransactions);
-    var avg = data.recentAvgPrice ? formatManYen(data.recentAvgPrice) : null, base;
+    var base;
     if (type === "seller") base = area + scope + "では累計 " + total + " 件の取引データが国土交通省 不動産情報ライブラリに登録されています。以下の周辺取引事例をもとに、ご所有物件の想定価格帯をご確認いただけます。";
     else if (type === "buyer") base = area + scope + "の不動産相場を、取引価格の年次推移と地価公示の動向からご説明します。累計取引件数は " + total + " 件です。";
     else base = area + scope + "の価格根拠資料です。物件種別ごとの取引実績・㎡単価、地価公示、年次推移をもとに査定価格の妥当性をご確認いただけます（累計 " + total + " 件）。";
-    if (avg) base += " 直近の平均取引価格は " + avg + " です。";
-    if (data.yoyPriceChangePct != null) { var y = data.yoyPriceChangePct, dir = y > 0 ? "上昇" : y < 0 ? "下落" : "横ばい"; base += " 直近の平均取引価格は前年比 " + (y > 0 ? "+" : "") + y.toFixed(1) + "%（" + dir + "）で推移しています。"; }
-    return base;
+    return base + marketSentence(data, pt);
   }
   function buildModel(data, type, pt, period) {
     type = normalizeType(type); period = normalizePeriod(period); pt = normalizePropType(data, pt);
@@ -165,7 +213,20 @@
   // ------------------------------------------------------------------ //
   // グラフ仕様（accent は描画側で適用）
   // ------------------------------------------------------------------ //
-  function specYearly(m) { return { kind: "line", title: "平均取引価格（万円）", seriesName: "平均取引価格（万円）", categories: m.yearly.map(function (o) { return o.year + "年"; }), values: m.yearly.map(function (o) { return o.avg ? Math.round(o.avg / 10000) : null; }) }; }
+  function yearlyHeaders(m) { return m.propType === "all" ? YEARLY_ALL_HEADERS : YEARLY_HEADERS; }
+  function yearlyRow(m, o) {
+    if (m.propType === "all") return [yearLabel(o), formatCount(o.count) + "件", formatYenPerSqm(o.mansionUnit), formatYenPerSqm(o.landUnit)];
+    return [yearLabel(o), formatCount(o.count) + "件", formatManYen(o.avg)];
+  }
+  function specYearly(m) {
+    var cats = m.yearly.map(yearLabel);
+    if (m.propType !== "all") return { kind: "line", title: "平均取引価格（万円・" + m.propLabel + "）", seriesName: "平均取引価格（万円）", categories: cats, values: m.yearly.map(function (o) { return o.avg ? Math.round(o.avg / 10000) : null; }) };
+    // マンションの㎡単価が半分以上の年で取れる市区町村はマンション、そうでなければ土地
+    var mansionYears = m.yearly.filter(function (o) { return o.mansionUnit != null; }).length;
+    var key = mansionYears * 2 >= m.yearly.length && mansionYears ? "mansionUnit" : "landUnit";
+    var name = key === "mansionUnit" ? "中古マンション㎡単価（円/㎡）" : "土地㎡単価（円/㎡）";
+    return { kind: "line", title: name, seriesName: name, categories: cats, values: m.yearly.map(function (o) { return o[key] != null ? Math.round(o[key]) : null; }) };
+  }
   function specLandTrend(m) { return { kind: "line", title: "平均地価（円/㎡）", seriesName: "平均地価（円/㎡）", categories: m.landYearly.map(function (o) { return o.year + "年"; }), values: m.landYearly.map(function (o) { return o.avgUnitPrice ? Math.round(o.avgUnitPrice) : null; }) }; }
   function specMix(m) { return { kind: "bar", title: "物件種別 取引件数", seriesName: "件数", categories: m.mix.map(function (o) { return o.type; }), values: m.mix.map(function (o) { return o.count || 0; }) }; }
   function specBrackets(m) { return { kind: "bar", title: "価格帯別 取引件数", seriesName: "件数", categories: m.brackets.map(function (b) { return b.label; }), values: m.brackets.map(function (b) { return b.count || 0; }) }; }
@@ -316,8 +377,7 @@
     cover.addText(m.typeLabel + "　/　" + m.propLabel, { x: 0.9, y: 0.7, w: 11.5, h: 0.5, fontFace: FONT, fontSize: Math.round(14 * scale), color: "E0F2FE" });
     cover.addText(data.area, { x: 0.9, y: 1.2, w: 11.5, h: 1.0, fontFace: FONT, fontSize: Math.round(40 * scale), bold: true, color: WHITE });
     cover.addText("周辺取引価格の統計・事例に基づくエリア分析（" + m.periodLabel + "）", { x: 0.9, y: 2.35, w: 11.5, h: 0.6, fontFace: FONT, fontSize: Math.round(16 * scale), color: "E0F2FE" });
-    var kpis = [["累計取引件数", formatCount(data.totalTransactions) + "件"], ["平均取引価格", formatManYen(data.recentAvgPrice)]];
-    if (data.latestYear) kpis.push(["最新データ", quarterLabel(data.latestYear, data.latestQuarter || 1)]);
+    var kpis = kpiList(data, m.propType);
     kpis.forEach(function (kpi, i) {
       var left = 0.9 + i * 3.85;
       cover.addShape(pptx.ShapeType ? pptx.ShapeType.roundRect : "roundRect", { x: left, y: 3.9, w: 3.6, h: 1.3, fill: { color: LIGHT }, line: { color: BORDER, width: 1 }, rectRadius: 0.08 });
@@ -348,7 +408,7 @@
         if (!m.yearly.length) return;
         var sy = contentSlide(pptx, SECTION_TITLES.yearly_trend + "（" + m.propLabel + "）", accent, scale);
         pptxChart(sy, specYearly(m), 0.6, 1.35, 7.2, 4.6, accent, scale);
-        pptxTable(sy, 8.1, 1.35, 4.6, YEARLY_HEADERS, m.yearly.map(function (oo) { return [oo.year + "年", formatCount(oo.count) + "件", formatManYen(oo.avg)]; }), 1, accent, scale);
+        pptxTable(sy, 8.1, 1.35, 4.6, yearlyHeaders(m), m.yearly.map(function (oo) { return yearlyRow(m, oo); }), 1, accent, scale);
       } else if (sec === "land_price_trend") {
         if (!m.landYearly.length) return;
         var sl = contentSlide(pptx, SECTION_TITLES.land_price_trend, accent, scale);
@@ -405,8 +465,7 @@
     }
     var children = [new Paragraph({ heading: HeadingLevel.TITLE, children: [run(data.area, { bold: true, size: S(40) })] })];
     children.push(para(m.typeLabel + "　｜　" + m.propLabel + "　｜　" + m.periodLabel, { color: GREY }));
-    var kpi = ["累計取引件数: " + formatCount(data.totalTransactions) + "件", "平均取引価格: " + formatManYen(data.recentAvgPrice)];
-    if (data.latestYear) kpi.push("最新データ: " + quarterLabel(data.latestYear, data.latestQuarter || 1));
+    var kpi = kpiList(data, m.propType).map(function (k) { return k[0] + ": " + k[1]; });
     children.push(para(kpi.join("　｜　"), { bold: true }));
     function pushChart(spec) { var p = chartPara(spec); if (p) children.push(p); }
 
@@ -415,7 +474,7 @@
       else if (sec === "recent_cases") { if (!m.recent.length) return; children.push(heading(SECTION_TITLES.recent_cases + "（" + m.propLabel + "）")); children.push(table(RECENT_HEADERS, m.recent.map(recentRow), 3)); }
       else if (sec === "price_brackets") { if (!m.brackets.length) return; children.push(heading(SECTION_TITLES.price_brackets + "（全種別）")); pushChart(specBrackets(m)); children.push(table(BRACKET_HEADERS, m.brackets.map(function (b) { return [b.label, formatCount(b.count) + "件"]; }))); }
       else if (sec === "property_mix") { if (!m.mix.length) return; children.push(heading(SECTION_TITLES.property_mix + "（最新年 / " + m.propLabel + "）")); pushChart(specMix(m)); children.push(table(PROPERTY_HEADERS, m.mix.map(function (p) { return [p.type || "—", formatCount(p.count) + "件", formatManYen(p.avg), formatYenPerSqm(p.unit)]; }))); }
-      else if (sec === "yearly_trend") { if (!m.yearly.length) return; children.push(heading(SECTION_TITLES.yearly_trend + "（" + m.propLabel + "）")); pushChart(specYearly(m)); children.push(table(YEARLY_HEADERS, m.yearly.map(function (oo) { return [oo.year + "年", formatCount(oo.count) + "件", formatManYen(oo.avg)]; }))); }
+      else if (sec === "yearly_trend") { if (!m.yearly.length) return; children.push(heading(SECTION_TITLES.yearly_trend + "（" + m.propLabel + "）")); pushChart(specYearly(m)); children.push(table(yearlyHeaders(m), m.yearly.map(function (oo) { return yearlyRow(m, oo); }))); }
       else if (sec === "land_price_trend") { if (!m.landYearly.length) return; children.push(heading(SECTION_TITLES.land_price_trend)); pushChart(specLandTrend(m)); children.push(table(LAND_TREND_HEADERS, m.landYearly.map(function (oo) { return [oo.year + "年", formatCount(oo.pointCount) + "地点", formatYenPerSqm(oo.avgUnitPrice), formatPercent(oo.yoyPct)]; }), 1)); }
       else if (sec === "land_price") {
         var land = data.landPrices; if (!land || !land.pointCount) return;
@@ -454,7 +513,7 @@
       else if (sec === "recent_cases") { if (m.recent.length) body.push(section(SECTION_TITLES.recent_cases + "（" + m.propLabel + "）", htmlTable(RECENT_HEADERS, m.recent.map(recentRow), 3, accent), accent)); }
       else if (sec === "price_brackets") { if (m.brackets.length) body.push(section(SECTION_TITLES.price_brackets + "（全種別）", svgChart(specBrackets(m), accent, scale) + htmlTable(BRACKET_HEADERS, m.brackets.map(function (b) { return [b.label, formatCount(b.count) + "件"]; }), 1, accent), accent)); }
       else if (sec === "property_mix") { if (m.mix.length) body.push(section(SECTION_TITLES.property_mix + "（最新年 / " + m.propLabel + "）", svgChart(specMix(m), accent, scale) + htmlTable(PROPERTY_HEADERS, m.mix.map(function (p) { return [p.type || "—", formatCount(p.count) + "件", formatManYen(p.avg), formatYenPerSqm(p.unit)]; }), 1, accent), accent)); }
-      else if (sec === "yearly_trend") { if (m.yearly.length) body.push(section(SECTION_TITLES.yearly_trend + "（" + m.propLabel + "）", svgChart(specYearly(m), accent, scale) + htmlTable(YEARLY_HEADERS, m.yearly.map(function (oo) { return [oo.year + "年", formatCount(oo.count) + "件", formatManYen(oo.avg)]; }), 1, accent), accent)); }
+      else if (sec === "yearly_trend") { if (m.yearly.length) body.push(section(SECTION_TITLES.yearly_trend + "（" + m.propLabel + "）", svgChart(specYearly(m), accent, scale) + htmlTable(yearlyHeaders(m), m.yearly.map(function (oo) { return yearlyRow(m, oo); }), 1, accent), accent)); }
       else if (sec === "land_price_trend") { if (m.landYearly.length) body.push(section(SECTION_TITLES.land_price_trend, svgChart(specLandTrend(m), accent, scale) + htmlTable(LAND_TREND_HEADERS, m.landYearly.map(function (oo) { return [oo.year + "年", formatCount(oo.pointCount) + "地点", formatYenPerSqm(oo.avgUnitPrice), formatPercent(oo.yoyPct)]; }), 1, accent), accent)); }
       else if (sec === "land_price") {
         var land = data.landPrices;
