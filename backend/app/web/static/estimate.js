@@ -350,6 +350,16 @@
     }
   }
 
+  // 試算結果が表示されたら 1 回だけ計測する（エリア・種別の組み合わせごと）
+  var trackedResults = {};
+  function trackResult(m) {
+    if (!m || !sel.type || typeof gtag !== "function") return;
+    var key = sel.pref + "/" + sel.muni + "/" + sel.type;
+    if (trackedResults[key]) return;
+    trackedResults[key] = true;
+    gtag("event", "estimate_result", { area: sel.pref + "/" + sel.muni, property_type: sel.type, from_area_page: /[?&]muni=/.test(location.search) });
+  }
+
   function updateResults() {
     if (!DATA || !sel.pref) {
       hideResultPanel();
@@ -364,6 +374,7 @@
 
     showResultPanel();
     var m = curMuni();
+    trackResult(m);
     if (!m || !sel.type) {
       var wrap = $("r-age-adj-wrap");
       if (wrap) wrap.classList.add("hidden");

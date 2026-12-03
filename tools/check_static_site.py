@@ -21,6 +21,7 @@ import argparse
 import re
 import sys
 from collections import Counter, defaultdict
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -30,7 +31,9 @@ POST_FORM_RE = re.compile(r'<form[^>]*method\s*=\s*["\']post["\'][^>]*>', re.I)
 SITE_HOSTS = {"fudosan-database.jp", "www.fudosan-database.jp"}
 
 
+@lru_cache(maxsize=None)
 def _target_exists(root: Path, url_path: str) -> bool:
+    # 8 万ページ規模でも同じ参照先を何度も調べないよう結果を覚えておく
     rel = unquote(url_path).lstrip("/")
     if rel == "":
         return (root / "index.html").exists()

@@ -519,12 +519,18 @@
       return function () { var orig = btn.textContent; btn.disabled = true; btn.textContent = "生成中…";
         Promise.resolve().then(fn).catch(function (err) { alert("生成に失敗しました。時間をおいて再度お試しください。\n" + (err && err.message ? err.message : err)); }).then(function () { btn.disabled = false; btn.textContent = orig; }); };
     }
+    function track(format) {
+      var c = cur();
+      if (typeof gtag === "function") gtag("event", "report_export", { format: format, report_type: c.type, area: location.pathname.replace(/^\/report\//, "").replace(/\/$/, "") });
+    }
     if (pptxBtn) pptxBtn.addEventListener("click", withBusy(pptxBtn, function () {
       var c = cur();
+      track("pptx");
       return loadScript(PPTX_CDN).then(function () { return buildPptx(window.PptxGenJS, data, c.type, c.pt, c.period, c.opts).writeFile({ fileName: fileBase(data, c.type, c.pt) + ".pptx" }); });
     }));
     if (docxBtn) docxBtn.addEventListener("click", withBusy(docxBtn, function () {
       var c = cur();
+      track("docx");
       return loadScript(DOCX_CDN).then(function () {
         var o = Object.assign({}, c.opts, { chartPng: chartPng });
         var doc = buildDocx(window.docx, data, c.type, c.pt, c.period, o);

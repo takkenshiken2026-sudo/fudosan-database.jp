@@ -52,6 +52,33 @@ python3 tools/build_public_site.py --full
 python3 tools/build_public_site.py
 ```
 
+### 静的配信で動かすための決まりごと
+
+公開サイトは GitHub Pages（サーバー処理なし）です。`/api/...` への通信や POST フォームは
+公開サイトでは動きません（開発サーバーでは動くので気づきにくい）。
+
+- 検索・地価地図・エリア比較のデータは、ビルド時に `public_site/data/` へ JSON で書き出します
+  （中身は `backend/app/web/static_data.py`。開発サーバーでは同じ URL を `data_routes.py` が返します）
+- エリア比較は、よく見られる 5 組だけ個別ページを生成し、それ以外は `/compare/?a=県/市区町村&b=…` を
+  ブラウザ側で描きます（`static/compare.js`）
+- 事前登録は `.env` の `BETA_SIGNUP_URL`（Google フォーム等）へ。未設定ならメールで受け付けます
+- `scripts/deploy-gh-pages.sh` は公開前に `tools/check_static_site.py` でリンク切れと
+  `/api` 依存を検査し、問題があれば中止します
+
+### CSS
+
+`backend/app/web/static/tailwind.css` は生成物です。テンプレートや JS のクラスを変えたら
+`bash tools/build_css.sh` を実行してコミットしてください（デプロイスクリプトも Node.js があれば再生成します）。
+
+### 本番 DB なしでの動作確認
+
+```bash
+(cd backend && DATABASE_URL=sqlite:////tmp/sample.db python ../tools/make_sample_db.py)  # 15 市区町村の合成データ
+python3 tools/build_public_site.py --full --db /tmp/sample.db
+python3 tools/check_static_site.py public_site
+git checkout -- seo/                                    # ビルドが seo/sitemap.xml を書き換えるため
+```
+
 ### GSC 用 GitHub Secrets
 
 リポジトリ Settings → Secrets → Actions に登録:

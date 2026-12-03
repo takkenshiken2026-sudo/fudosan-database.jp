@@ -645,6 +645,26 @@
     }, { municipalitiesOnly: true, limit: 10 });
   }
 
+  // --- 計測（GA4）: data-track を付けたリンク・ボタンのクリックと、市区町村ページのタブ切り替え ---
+  function pageType() {
+    const p = location.pathname;
+    if (p === "/") return "home";
+    if (/^\/price\/[^/]+\/[^/]+\/area\//.test(p)) return "district";
+    if (/^\/price\/[^/]+\/[^/]+/.test(p)) return "municipality";
+    if (/^\/price\/[^/]+/.test(p)) return "prefecture";
+    return p.split("/")[1] || "other";
+  }
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-track]");
+    if (!el || typeof gtag !== "function") return;
+    gtag("event", el.dataset.track, { area: el.dataset.area || "", page_type: pageType() });
+  });
+  document.querySelectorAll("[data-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (typeof gtag === "function") gtag("event", "area_tab_view", { tab: btn.dataset.tab, page_type: pageType() });
+    });
+  });
+
   // --- Collapsible yearly tables (accordion) ---
   // 「調査年」で始まる年次テーブル（地価公示の推移など）は、最新 VISIBLE 行のみ
   // 初期表示し、残りをトグルで開閉する。テンプレート側の変更を必要とせず、
