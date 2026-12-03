@@ -36,6 +36,7 @@ def build_sitemap_entries(
     entries: list[tuple[str, Optional[str], str, str]] = [
         (absolute_url(base, "/"), None, "daily", "1.0"),
         (absolute_url(base, "/market"), None, "weekly", "0.9"),
+        (absolute_url(base, "/satei"), None, "weekly", "0.8"),
         (absolute_url(base, "/rankings"), None, "daily", "0.9"),
         (absolute_url(base, "/rankings/price"), None, "daily", "0.8"),
         (absolute_url(base, "/rankings/price-growth"), None, "weekly", "0.8"),
@@ -63,6 +64,9 @@ def build_sitemap_entries(
             for a_pref, a_muni, b_pref, b_muni, _a, _b in POPULAR_COMPARES
         ],
         (absolute_url(base, "/for-agents"), None, "monthly", "0.8"),
+        (absolute_url(base, "/about"), None, "monthly", "0.5"),
+        (absolute_url(base, "/privacy"), None, "yearly", "0.3"),
+        (absolute_url(base, "/contact"), None, "yearly", "0.3"),
         (absolute_url(base, "/search"), None, "weekly", "0.6"),
     ]
 

@@ -65,6 +65,12 @@ def _base_graph(base: str) -> list[dict[str, Any]]:
             "name": ORG_NAME,
             "url": base,
             "logo": absolute_url(base, "/static/og-default.svg"),
+            "description": (
+                "国土交通省 不動産情報ライブラリの取引価格情報・地価公示データに基づき、"
+                "全国の不動産相場を集計・公開する情報サービス。"
+            ),
+            "knowsAbout": ["不動産取引価格", "地価公示", "不動産相場", "土地価格"],
+            "publishingPrinciples": absolute_url(base, "/about"),
         },
         {
             "@type": "WebSite",
@@ -153,14 +159,51 @@ def seo_market(base: str) -> SeoMeta:
     return finalize_seo(seo, base)
 
 
-def seo_prefecture(base: str, name: str, slug: str, muni_count: int) -> SeoMeta:
-    path = f"/price/{slug}"
+def seo_satei(base: str) -> SeoMeta:
+    path = "/satei"
     url = absolute_url(base, path)
     seo = SeoMeta(
-        page_title=f"{name}の不動産取引価格・相場一覧 | {SITE_NAME}",
+        page_title=f"不動産価格の無料査定シミュレーション | {SITE_NAME}",
         meta_description=(
-            f"{name}の{muni_count}市区町村の不動産取引価格・取引件数・平均価格を一覧。"
-            f"年次推移グラフとランキングで{name}の相場を比較できます。"
+            "エリアと面積・築年数を入力するだけで、中古マンション・土地・戸建の想定売却価格を"
+            "無料で即時シミュレーション。国土交通省の実際の取引価格データに基づく参考査定です。"
+        ),
+        canonical_path=path,
+        breadcrumbs=[
+            (SITE_NAME, base),
+            ("価格査定シミュレーション", url),
+        ],
+    )
+    return finalize_seo(seo, base)
+
+
+def seo_prefecture(
+    base: str,
+    name: str,
+    slug: str,
+    muni_count: int,
+    faq_items: Optional[list[tuple[str, str]]] = None,
+) -> SeoMeta:
+    path = f"/price/{slug}"
+    url = absolute_url(base, path)
+    extra_graph: list[dict[str, Any]] = [
+        {
+            "@type": "CollectionPage",
+            "@id": f"{url}#webpage",
+            "url": url,
+            "name": f"{name}の不動産相場・土地価格",
+            "description": f"{name}内の市区町村別の取引価格・地価公示データ",
+            "isPartOf": {"@id": f"{base}/#website"},
+            "inLanguage": "ja-JP",
+        }
+    ]
+    if faq_items:
+        extra_graph.append(_faq_page(url, faq_items))
+    seo = SeoMeta(
+        page_title=f"{name}の不動産相場・土地価格一覧【市区町村別】 | {SITE_NAME}",
+        meta_description=(
+            f"{name}の{muni_count}市区町村の不動産相場・土地価格・取引件数を一覧比較。"
+            f"取引価格と地価公示の年次推移グラフ・ランキングで{name}の相場がわかります。"
         ),
         canonical_path=path,
         og_type="website",
@@ -168,17 +211,7 @@ def seo_prefecture(base: str, name: str, slug: str, muni_count: int) -> SeoMeta:
             (SITE_NAME, base),
             (name, url),
         ],
-        extra_graph=[
-            {
-                "@type": "CollectionPage",
-                "@id": f"{url}#webpage",
-                "url": url,
-                "name": f"{name}の不動産取引価格・相場",
-                "description": f"{name}内の市区町村別取引価格データ",
-                "isPartOf": {"@id": f"{base}/#website"},
-                "inLanguage": "ja-JP",
-            }
-        ],
+        extra_graph=extra_graph,
     )
     return finalize_seo(seo, base)
 
@@ -243,6 +276,9 @@ def seo_municipality(
     latest_year: Optional[int],
     stats_updated_at: Optional[datetime] = None,
     population: Optional[int] = None,
+    land_avg_unit_price: Optional[float] = None,
+    land_yoy: Optional[float] = None,
+    faq_items: Optional[list[tuple[str, str]]] = None,
 ) -> SeoMeta:
     path = f"/price/{pref_slug}/{muni_slug}"
     url = absolute_url(base, path)
@@ -250,6 +286,14 @@ def seo_municipality(
     price_text = (
         f"平均取引価格{_format_man(recent_avg_price)}、" if recent_avg_price else ""
     )
+    land_text = ""
+    if land_avg_unit_price:
+        land_text = f"地価公示{int(land_avg_unit_price):,}円/㎡"
+        if land_yoy is not None:
+            sign = "+" if land_yoy > 0 else ""
+            land_text += f"（前年比{sign}{land_yoy:.1f}%）"
+        land_text += "、"
+    year_prefix = f"【{latest_year}年最新】" if latest_year else ""
     year_text = f"{latest_year}年までの" if latest_year else ""
     population_text = (
         f"人口{population:,}人（国勢調査）、" if population else ""
@@ -266,54 +310,75 @@ def seo_municipality(
     }
     if stats_updated_at:
         webpage["dateModified"] = stats_updated_at.strftime("%Y-%m-%d")
+    extra_graph: list[dict[str, Any]] = [
+        webpage,
+        {
+            "@type": "Place",
+            "@id": f"{url}#place",
+            "name": f"{pref_name}{name}",
+            "containedInPlace": {
+                "@type": "AdministrativeArea",
+                "name": pref_name,
+            },
+        },
+        {
+            "@type": "Dataset",
+            "@id": f"{url}#dataset",
+            "name": f"{pref_name}{name}の不動産取引価格データ",
+            "description": (
+                f"国土交通省 不動産情報ライブラリに基づく"
+                f"{pref_name}{name}の取引価格統計（{total_transactions:,}件）"
+            ),
+            "creator": MLIT_ORG,
+            "isBasedOn": "https://www.reinfolib.mlit.go.jp/",
+            "temporalCoverage": "2005/2025",
+            "spatialCoverage": {
+                "@type": "Place",
+                "name": f"{pref_name}{name}",
+            },
+            "license": "https://www.mlit.go.jp/",
+        },
+    ]
+    if faq_items:
+        extra_graph.append(_faq_page(url, faq_items))
+    # 取引データも地価データも無い市区町村は「有用性の低いコンテンツ」となるため
+    # noindex にし、検索インデックスと（robots 連動で）広告掲載の対象から外す。
+    has_content = bool(total_transactions) or bool(land_avg_unit_price)
     seo = SeoMeta(
-        page_title=f"{pref_name}{name}の不動産取引価格・相場 | {SITE_NAME}",
+        page_title=f"{pref_name}{name}の不動産相場・土地価格{year_prefix} | {SITE_NAME}",
         meta_description=(
-            f"{pref_name}{name}の不動産取引価格相場。"
-            f"累計{total_transactions:,}件の取引データ、{price_text}"
-            f"{population_text}"
-            f"{year_text}四半期・年次の価格推移グラフ、物件種別内訳、地価公示、人口・住宅統計を掲載。"
+            f"{pref_name}{name}の不動産相場・土地価格を無料公開。"
+            f"{price_text}{land_text}"
+            f"{year_text}中古マンション・土地・戸建の取引価格の推移グラフと"
+            f"累計{total_transactions:,}件の実データ、地価公示を掲載。"
         ),
         canonical_path=path,
+        robots="index,follow" if has_content else "noindex,follow",
         og_type="article",
         breadcrumbs=[
             (SITE_NAME, base),
             (pref_name, pref_url),
             (name, url),
         ],
-        extra_graph=[
-            webpage,
-            {
-                "@type": "Place",
-                "@id": f"{url}#place",
-                "name": f"{pref_name}{name}",
-                "containedInPlace": {
-                    "@type": "AdministrativeArea",
-                    "name": pref_name,
-                },
-            },
-            {
-                "@type": "Dataset",
-                "@id": f"{url}#dataset",
-                "name": f"{pref_name}{name}の不動産取引価格データ",
-                "description": _dataset_description(
-                    f"国土交通省 不動産情報ライブラリの取引データに基づく、"
-                    f"{pref_name}{name}の不動産取引価格統計。"
-                    f"累計{total_transactions:,}件の取引事例から算出した平均価格・中央値、"
-                    f"年次・四半期の価格推移、物件種別内訳を掲載。"
-                ),
-                "creator": MLIT_ORG,
-                "isBasedOn": "https://www.reinfolib.mlit.go.jp/",
-                "temporalCoverage": "2005/2025",
-                "spatialCoverage": {
-                    "@type": "Place",
-                    "name": f"{pref_name}{name}",
-                },
-                "license": "https://www.mlit.go.jp/",
-            },
-        ],
+        extra_graph=extra_graph,
     )
     return finalize_seo(seo, base)
+
+
+def _faq_page(page_url: str, items: list[tuple[str, str]]) -> dict[str, Any]:
+    """可視 FAQ セクションと対になる FAQPage 構造化データを生成。"""
+    return {
+        "@type": "FAQPage",
+        "@id": f"{page_url}#faq",
+        "mainEntity": [
+            {
+                "@type": "Question",
+                "name": question,
+                "acceptedAnswer": {"@type": "Answer", "text": answer},
+            }
+            for question, answer in items
+        ],
+    }
 
 
 def seo_rankings(
@@ -421,10 +486,13 @@ def seo_station(base: str, station) -> SeoMeta:
     )
     if station.latest_year and station.latest_passengers:
         desc += f"最新{station.latest_year}年: 約{station.latest_passengers:,}人/日。"
+    # 乗降客数データの無い駅ページは薄いコンテンツのため noindex（広告も非掲載）。
+    has_content = bool(station.latest_passengers)
     seo = SeoMeta(
         page_title=f"{title_name}の乗降客数 | {SITE_NAME}",
         meta_description=desc,
         canonical_path=path,
+        robots="index,follow" if has_content else "noindex,follow",
         breadcrumbs=[
             (SITE_NAME, base),
             (title_name, absolute_url(base, path)),
@@ -515,22 +583,101 @@ def seo_estimate(base: str) -> SeoMeta:
     return finalize_seo(seo, base)
 
 
+def seo_privacy(base: str) -> SeoMeta:
+    path = "/privacy"
+    url = absolute_url(base, path)
+    seo = SeoMeta(
+        page_title=f"プライバシーポリシー | {SITE_NAME}",
+        meta_description=(
+            "不動産相場ナビのプライバシーポリシー。アクセス解析・Cookie の利用、"
+            "Google AdSense など第三者配信事業者による広告配信と Cookie の取り扱い、"
+            "パーソナライズド広告の無効化方法、免責事項について記載しています。"
+        ),
+        canonical_path=path,
+        breadcrumbs=[
+            (SITE_NAME, base),
+            ("プライバシーポリシー", url),
+        ],
+        extra_graph=[
+            {
+                "@type": "WebPage",
+                "@id": f"{url}#webpage",
+                "url": url,
+                "name": f"プライバシーポリシー | {SITE_NAME}",
+                "isPartOf": {"@id": f"{base}/#website"},
+                "about": {"@id": f"{base}/#organization"},
+                "inLanguage": "ja-JP",
+            }
+        ],
+    )
+    return finalize_seo(seo, base)
+
+
+def seo_contact(base: str) -> SeoMeta:
+    path = "/contact"
+    url = absolute_url(base, path)
+    seo = SeoMeta(
+        page_title=f"お問い合わせ | {SITE_NAME}",
+        meta_description=(
+            "不動産相場ナビへのお問い合わせ窓口。データの内容・掲載・その他の"
+            "ご連絡方法についてご案内しています。"
+        ),
+        canonical_path=path,
+        breadcrumbs=[
+            (SITE_NAME, base),
+            ("お問い合わせ", url),
+        ],
+        extra_graph=[
+            {
+                "@type": "ContactPage",
+                "@id": f"{url}#webpage",
+                "url": url,
+                "name": f"お問い合わせ | {SITE_NAME}",
+                "isPartOf": {"@id": f"{base}/#website"},
+                "about": {"@id": f"{base}/#organization"},
+                "inLanguage": "ja-JP",
+            }
+        ],
+    )
+    return finalize_seo(seo, base)
+
+
+def seo_about(base: str) -> SeoMeta:
+    path = "/about"
+    url = absolute_url(base, path)
+    seo = SeoMeta(
+        page_title=f"データについて（出典・調査方法） | {SITE_NAME}",
+        meta_description=(
+            "不動産相場ナビのデータ出典・対象範囲・統計の算出方法・更新方針・"
+            "免責事項について。国土交通省 不動産情報ライブラリのデータに基づく"
+            "全国の不動産相場情報の根拠を公開しています。"
+        ),
+        canonical_path=path,
+        breadcrumbs=[
+            (SITE_NAME, base),
+            ("データについて", url),
+        ],
+        extra_graph=[
+            {
+                "@type": "AboutPage",
+                "@id": f"{url}#webpage",
+                "url": url,
+                "name": f"データについて（出典・調査方法） | {SITE_NAME}",
+                "isPartOf": {"@id": f"{base}/#website"},
+                "about": {"@id": f"{base}/#organization"},
+                "inLanguage": "ja-JP",
+            }
+        ],
+    )
+    return finalize_seo(seo, base)
+
+
 def seo_report_new(base: str) -> SeoMeta:
     seo = SeoMeta(
         page_title=f"取引事例レポート作成 | {SITE_NAME}",
         meta_description="市区町村を指定して取引事例レポートをプレビュー。仲介店の顧客説明資料に。",
         canonical_path="/report/new",
         robots="noindex,follow",
-    )
-    return finalize_seo(seo, base)
-
-
-def seo_report_preview(base: str) -> SeoMeta:
-    seo = SeoMeta(
-        page_title=f"レポートプレビュー | {SITE_NAME}",
-        meta_description="取引事例レポートのプレビュー",
-        canonical_path="/report/new",
-        robots="noindex,nofollow",
     )
     return finalize_seo(seo, base)
 

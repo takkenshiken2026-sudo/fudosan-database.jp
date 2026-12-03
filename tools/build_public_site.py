@@ -42,6 +42,11 @@ CORE_PATHS = {
     "/for-agents",
     "/search",
     "/estimate",
+    "/satei",
+    "/report/new",
+    "/about",
+    "/privacy",
+    "/contact",
 }
 
 
@@ -199,6 +204,18 @@ def _write_sitemap(built_paths: list[str]) -> int:
     index_lines.append("</sitemapindex>")
     (OUT / "sitemap.xml").write_text("\n".join(index_lines), encoding="utf-8")
     return len(entries)
+
+
+def _write_ads_txt() -> None:
+    # Google AdSense の ads.txt。未設定なら「不明」ステータスが解消しないため必ず出力する。
+    client = os.environ.get("ADSENSE_CLIENT", "ca-pub-7927260139193410").strip()
+    client = client.removeprefix("ca-")
+    if not client:
+        return
+    (OUT / "ads.txt").write_text(
+        f"google.com, {client}, DIRECT, f08c47fec0942fa0\n",
+        encoding="utf-8",
+    )
 
 
 def _write_cname() -> None:
@@ -366,6 +383,7 @@ def build(*, full: bool = False, db_path: Path | None = None, jobs: int = 1, res
 
     sitemap_count = _write_sitemap(ok_paths)
     _write_robots()
+    _write_ads_txt()
     _write_cname()
     _write_google_verification_html()
     _sync_seo_sitemap()

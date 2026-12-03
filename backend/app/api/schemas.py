@@ -89,10 +89,26 @@ class LandPriceSummary(BaseModel):
     yoy_change_avg: Optional[float] = None
 
 
+class LandPriceChangeItem(BaseModel):
+    rank: int
+    code: str
+    name_ja: str
+    slug: str
+    prefecture_name: str
+    prefecture_slug: str
+    survey_year: Optional[int] = None
+    point_count: int = 0
+    avg_unit_price: Optional[float] = None
+    yoy_change_avg: Optional[float] = None
+
+
 class HomeHighlights(BaseModel):
     top_by_volume: list[RankingItem] = []
     top_by_price: list[RankingItem] = []
     top_by_yoy: list[RankingItem] = []
+    land_price_gainers: list[LandPriceChangeItem] = []
+    land_price_losers: list[LandPriceChangeItem] = []
+    land_price_year: Optional[int] = None
     total_transactions: int = 0
     municipality_count: int = 0
 
@@ -378,13 +394,27 @@ class CompareSide(BaseModel):
     land_price_yearly: list[LandPriceYearlyStat] = []
 
 
-class ReportContext(BaseModel):
-    report_type: str = "seller"
-    period_years: int = 2
-    report_type_label: str = "売主向け（周辺取引事例）"
-    period_label: str = "直近2年 + 年次推移"
-
-
 class CompareView(BaseModel):
     left: CompareSide
     right: CompareSide
+
+
+class AppraisalArea(BaseModel):
+    slug: str
+    name: str
+    mansion_unit_price: Optional[int] = None
+    mansion_samples: int = 0
+    land_unit_price: Optional[int] = None
+    land_samples: int = 0
+
+
+class AppraisalPrefecture(BaseModel):
+    slug: str
+    name: str
+    areas: list[AppraisalArea] = []
+
+
+class AppraisalDataset(BaseModel):
+    prefectures: list[AppraisalPrefecture] = []
+    base_year: Optional[int] = None
+    area_count: int = 0

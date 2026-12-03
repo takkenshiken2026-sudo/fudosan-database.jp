@@ -14,6 +14,16 @@
   <meta name="google-site-verification" content="{{ google_site_verification }}">
   {% endif %}
 
+  {# Google Analytics 4（gtag.js）。測定 ID が設定されている時のみ読み込む。 #}
+  {% include "_ga4.html" %}
+
+  {# AdSense はコンテンツのある index 対象ページのみで読み込む。
+     検索結果・レポート生成・404 などの noindex ページ（有用性の低いページ）には広告を出さない。 #}
+  {% if adsense_client and 'noindex' not in seo.robots %}
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ adsense_client }}"
+       crossorigin="anonymous"></script>
+  {% endif %}
+
   <meta property="og:locale" content="ja_JP">
   <meta property="og:site_name" content="不動産相場ナビ">
   <meta property="og:title" content="{{ seo.page_title }}">
@@ -72,7 +82,18 @@
           <span class="hidden sm:inline">不動産相場ナビ</span>
         </a>
 
-        <nav class="hidden md:flex items-center gap-1 text-sm shrink-0 ml-auto" aria-label="メインナビゲーション">
+        <form action="/search" method="get" class="flex-1 max-w-md mx-2 relative" id="global-search-wrap" role="search">
+          <div class="relative">
+            <label for="global-search" class="sr-only">市区町村を検索</label>
+            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input type="search" id="global-search" name="q" placeholder="市区町村を検索（例: 渋谷区）"
+                   autocomplete="off"
+                   class="w-full rounded-full border border-slate-200 bg-slate-50 pl-10 pr-4 py-2 text-sm focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100 transition">
+          </div>
+          <div id="search-results" class="search-dropdown hidden" role="listbox" aria-label="検索候補"></div>
+        </form>
+
+        <nav class="hidden md:flex items-center gap-1 text-sm shrink-0" aria-label="メインナビゲーション">
           <a href="/rankings" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">ランキング</a>
           <a href="/estimate" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">相場シミュレーター</a>
           <a href="/news" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">ニュース</a>
@@ -112,6 +133,7 @@
           <p class="font-medium text-white mb-3">機能</p>
           <ul class="space-y-2 text-slate-400">
             <li><a href="/" class="hover:text-white transition">エリア検索</a></li>
+            <li><a href="/estimate" class="hover:text-white transition">相場シミュレーター</a></li>
             <li><a href="/rankings" class="hover:text-white transition">ランキング</a></li>
             <li><a href="/news" class="hover:text-white transition">ニュース</a></li>
             <li><a href="/compare" class="hover:text-white transition">エリア比較</a></li>
@@ -127,8 +149,23 @@
             </a><br>
             （取引価格情報・地価公示）
           </p>
+          <p class="mt-3 space-y-1">
+            <a href="/about" class="block text-slate-400 hover:text-white transition">データについて（出典・調査方法）</a>
+            <a href="/privacy" class="block text-slate-400 hover:text-white transition">プライバシーポリシー</a>
+            <a href="/contact" class="block text-slate-400 hover:text-white transition">お問い合わせ</a>
+          </p>
         </div>
       </div>
+      {% if all_prefectures %}
+      <nav aria-label="都道府県から探す" class="border-t border-slate-700 pt-6 mb-6">
+        <p class="font-medium text-white mb-3">都道府県から不動産相場を探す</p>
+        <ul class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-x-4 gap-y-2 text-slate-400">
+          {% for pref in all_prefectures %}
+          <li><a href="/price/{{ pref.slug }}" class="hover:text-white transition">{{ pref.name_ja }}</a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+      {% endif %}
       <p class="text-slate-500 text-xs border-t border-slate-700 pt-6">© reinfolib-report — 参考情報です。取引判断は専門家にご相談ください。</p>
     </div>
   </footer>

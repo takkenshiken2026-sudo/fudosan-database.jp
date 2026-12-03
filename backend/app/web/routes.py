@@ -16,7 +16,13 @@ from app.db import get_db
 from app.reinfolib.district_pages import get_district_detail, resolve_district
 from app.news.regional import get_regional_news
 from app.news.service import get_news_feed
-from app.web.pdf import html_to_pdf
+from app.reinfolib.prefectures import PREFECTURES
+from app.web.content import (
+    build_municipality_faq,
+    build_municipality_intro,
+    build_prefecture_faq,
+    build_prefecture_intro,
+)
 from app.web.formatters import (
     format_count,
     format_man_yen,
@@ -27,21 +33,22 @@ from app.web.formatters import (
     quarter_label,
 )
 from app.web.seo import (
+    seo_about,
     seo_compare,
     seo_district,
     seo_estimate,
+    seo_contact,
     seo_for_agents,
     seo_home,
     seo_market,
     seo_municipality,
     seo_news,
-    seo_not_found,
     seo_prefecture,
+    seo_privacy,
     seo_rankings,
     seo_regional_news,
     seo_report_new,
     seo_report_page,
-    seo_report_preview,
     seo_search,
     seo_station,
     site_base_url,
@@ -78,6 +85,10 @@ templates.env.globals.update(
         "quarter_label": quarter_label,
         "google_site_verification": settings.google_site_verification,
         "publish_deep_pages": publish_deep_pages,
+        "adsense_client": settings.adsense_client,
+        "ga_measurement_id": settings.ga_measurement_id,
+        # 全ページ共通フッターで都道府県ハブへ内部リンクを張るための静的マスタ。
+        "all_prefectures": PREFECTURES,
     }
 )
 
@@ -106,6 +117,15 @@ Disallow: /report/
 
 Sitemap: {base}/sitemap.xml
 """
+
+
+@router.get("/ads.txt", response_class=PlainTextResponse)
+def ads_txt() -> str:
+    # Google AdSense の所有権確認用。パブリッシャー ID を DIRECT で宣言する。
+    client = settings.adsense_client.removeprefix("ca-")
+    if not client:
+        raise HTTPException(status_code=404, detail="Not found")
+    return f"google.com, {client}, DIRECT, f08c47fec0942fa0\n"
 
 
 @router.get("/google{token}.html", response_class=PlainTextResponse)
@@ -168,6 +188,23 @@ def market_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse
 @router.get("/estimate", response_class=HTMLResponse)
 def estimate_page(request: Request) -> HTMLResponse:
     return _render(request, "estimate.html", seo_estimate(_base(request)))
+
+
+@router.get("/satei", response_class=HTMLResponse)
+def satei_page(request: Request) -> HTMLResponse:
+    # 旧「価格査定シミュレーション」は相場シミュレーター（/estimate）に統合した。
+    # 静的配信ではサーバー側の転送ができないため、meta refresh で転送する。
+    target = "/estimate"
+    html = (
+        '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">'
+        '<meta name="robots" content="noindex,follow">'
+        f'<link rel="canonical" href="{_base(request)}{target}">'
+        f'<meta http-equiv="refresh" content="0; url={target}">'
+        '<title>相場シミュレーターへ移動します</title></head><body>'
+        f'<p><a href="{target}">相場シミュレーター</a>へ移動します。</p>'
+        "</body></html>"
+    )
+    return HTMLResponse(html)
 
 
 @router.get("/search", response_class=HTMLResponse)
@@ -323,71 +360,16 @@ def report_new(request: Request, area: str = "") -> HTMLResponse:
     )
 
 
-@router.get("/report/preview", response_class=HTMLResponse)
+@router.get("/report/preview")
 def report_preview(
-    request: Request,
     prefecture_slug: str,
     municipality_slug: str,
     report_type: str = "seller",
     period_years: int = 2,
-    db: Session = Depends(get_db),
-) -> HTMLResponse:
-    prefecture, municipality = services.resolve_municipality(
-        db, prefecture_slug, municipality_slug
-    )
-    if not prefecture or not municipality:
-        raise HTTPException(status_code=404, detail="市区町村が見つかりません")
-    if municipality.slug != municipality_slug and municipality_slug == municipality.code:
-        return RedirectResponse(
-            url=(
-                f"/report/preview?prefecture_slug={prefecture.slug}"
-                f"&municipality_slug={municipality.slug}"
-                f"&report_type={report_type}&period_years={period_years}"
-            ),
-            status_code=301,
-        )
-    detail = services.get_municipality_detail(db, prefecture, municipality)
-    report_ctx = services.build_report_context(report_type, period_years)
-    return _render(
-        request,
-        "report_preview.html",
-        seo_report_preview(_base(request)),
-        detail=detail,
-        report=report_ctx,
-    )
-
-
-@router.get("/report/pdf")
-def report_pdf(
-    request: Request,
-    prefecture_slug: str,
-    municipality_slug: str,
-    report_type: str = "seller",
-    period_years: int = 2,
-    db: Session = Depends(get_db),
-) -> Response:
-    prefecture, municipality = services.resolve_municipality(
-        db, prefecture_slug, municipality_slug
-    )
-    if not prefecture or not municipality:
-        raise HTTPException(status_code=404, detail="市区町村が見つかりません")
-    detail = services.get_municipality_detail(db, prefecture, municipality)
-    report_ctx = services.build_report_context(report_type, period_years)
-    html = templates.get_template("report_pdf.html").render(
-        detail=detail,
-        report=report_ctx,
-        format_man_yen=format_man_yen,
-        format_count=format_count,
-        format_yen_per_sqm=format_yen_per_sqm,
-        format_percent=format_percent,
-        quarter_label=quarter_label,
-    )
-    pdf_bytes = html_to_pdf(html)
-    filename = f"report-{detail.slug}.pdf"
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+) -> RedirectResponse:
+    # 旧プレビュー URL は市区町村別レポートページへ恒久リダイレクト。
+    return RedirectResponse(
+        url=f"/report/{prefecture_slug}/{municipality_slug}", status_code=301
     )
 
 
@@ -441,7 +423,12 @@ def prefecture_page(
         raise HTTPException(status_code=404, detail="都道府県が見つかりません")
     municipalities = services.list_municipalities_for_prefecture(db, prefecture)
     chart_data = services.get_prefecture_chart_data(db, prefecture, municipalities)
+    chart_dict = chart_data.model_dump()
     regional_news = get_regional_news(prefecture.name_ja, prefecture.slug, limit=6)
+    intro = build_prefecture_intro(
+        prefecture.name_ja, len(municipalities), chart_dict
+    )
+    faq = build_prefecture_faq(prefecture.name_ja, len(municipalities), chart_dict)
     return _render(
         request,
         "prefecture.html",
@@ -450,11 +437,14 @@ def prefecture_page(
             prefecture.name_ja,
             prefecture.slug,
             len(municipalities),
+            faq_items=faq,
         ),
         prefecture=prefecture,
         municipalities=municipalities,
-        chart_data=chart_data.model_dump(),
+        chart_data=chart_dict,
         regional_news=regional_news,
+        intro_text=intro,
+        faq=faq,
     )
 
 
@@ -486,6 +476,9 @@ def municipality_page(
         detail.slug,
         limit=6,
     )
+    intro = build_municipality_intro(detail)
+    faq = build_municipality_faq(detail)
+    land = detail.land_prices
     return _render(
         request,
         "municipality.html",
@@ -502,9 +495,14 @@ def municipality_page(
             population=detail.estat_insights.population
             if detail.estat_insights and detail.estat_insights.available
             else None,
+            land_avg_unit_price=land.avg_unit_price if land else None,
+            land_yoy=land.yoy_change_avg if land else None,
+            faq_items=faq,
         ),
         detail=detail,
         regional_news=regional_news,
+        intro_text=intro,
+        faq=faq,
         stations=services.list_stations_for_municipality(
             db, municipality.code, prefecture.code, limit=12
         ),
@@ -622,3 +620,18 @@ def compare_pair_page(
 @router.get("/for-agents", response_class=HTMLResponse)
 def for_agents(request: Request) -> HTMLResponse:
     return _render(request, "for_agents.html", seo_for_agents(_base(request)))
+
+
+@router.get("/about", response_class=HTMLResponse)
+def about_page(request: Request) -> HTMLResponse:
+    return _render(request, "about.html", seo_about(_base(request)))
+
+
+@router.get("/privacy", response_class=HTMLResponse)
+def privacy_page(request: Request) -> HTMLResponse:
+    return _render(request, "privacy.html", seo_privacy(_base(request)))
+
+
+@router.get("/contact", response_class=HTMLResponse)
+def contact_page(request: Request) -> HTMLResponse:
+    return _render(request, "contact.html", seo_contact(_base(request)))

@@ -31,7 +31,18 @@ bash scripts/setup-fly-production.sh
 
 ## GitHub Pages デプロイ（本番）
 
-ドメイン `fudosan-database.jp` は GitHub Pages で配信します。`main` への push で自動ビルド・デプロイされます。
+ドメイン `fudosan-database.jp` は GitHub Pages（`gh-pages` ブランチ）で配信します。
+
+本番 DB は約12GBあり GitHub Actions に載せられないため、**全ページの公開はローカルで行います**。
+`main` にマージしただけでは本番に反映されません。
+
+```bash
+git checkout main && git pull          # 最新でないとスクリプトが中止します
+bash scripts/deploy-gh-pages.sh --full # ビルドして gh-pages へ push
+```
+
+GA4 計測タグ（`backend/app/web/templates/_ga4.html`）だけは、`main` への push 時に
+`Inject GA4 tag into gh-pages` ワークフローが DB なしで公開済み HTML に差し込みます。
 
 ```bash
 # ローカルで全ページ生成（約2〜3時間、DB必須）
