@@ -4,18 +4,33 @@
   window.initLandPriceMap = function (prefSlug, muniSlug, year) {
     const mapEl = document.getElementById("land-map");
     if (!mapEl || typeof L === "undefined") return;
+    const tbody = document.getElementById("land-points-body");
 
-    const map = L.map("land-map", { scrollWheelZoom: false }).setView([35.68, 139.76], 13);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "© OpenStreetMap",
-      maxZoom: 18,
-    }).addTo(map);
+    // 地点データが無いとき（読み込み失敗を含む）は、空の地図と空の表を出さない
+    function hideEmpty() {
+      const tableWrap = tbody && tbody.closest(".overflow-x-auto");
+      [mapEl, tableWrap].forEach((el) => {
+        if (!el) return;
+        el.classList.add("hidden");
+        const h = el.previousElementSibling;
+        if (h && h.tagName === "H3") h.classList.add("hidden");
+      });
+    }
 
     // 最新の調査年の地点（静的ファイル。GitHub Pages には /api が無い）
     fetch(`/data/land/${prefSlug}/${muniSlug}.json`)
       .then((r) => (r.ok ? r.json() : []))
       .then((points) => {
-        if (!points.length) return;
+        const located = points.filter((p) => p.latitude && p.longitude);
+        if (!located.length) {
+          hideEmpty();
+          return;
+        }
+        const map = L.map("land-map", { scrollWheelZoom: false }).setView([35.68, 139.76], 13);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "© OpenStreetMap",
+          maxZoom: 18,
+        }).addTo(map);
         const bounds = [];
         points.forEach((p) => {
           if (!p.latitude || !p.longitude) return;
@@ -43,10 +58,9 @@
         if (bounds.length) map.fitBounds(bounds, { padding: [24, 24] });
         renderLandTable(points);
       })
-      .catch(() => {});
+      .catch(hideEmpty);
 
     function renderLandTable(points) {
-      const tbody = document.getElementById("land-points-body");
       if (!tbody) return;
       tbody.innerHTML = points
         .slice(0, 50)
