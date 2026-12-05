@@ -516,8 +516,12 @@
 
   const txPanel = document.getElementById("tx-panel");
   if (txPanel) {
-    const all = (window.readPageData("muni-data") || {}).recent_transactions || [];
+    const pageData = window.readPageData("muni-data");
+    const all = (pageData || {}).recent_transactions || [];
     const tbody = document.getElementById("tx-tbody");
+    // 全ページ再ビルド前の公開ページは、取引の行が表に直接入っている（#muni-data が無い）。
+    // その行を使って絞り込み・ページ送りをする。
+    const domRows = !pageData && tbody ? Array.from(tbody.rows) : [];
     const typeSel = document.getElementById("tx-filter-type");
     const prevBtn = document.getElementById("tx-prev");
     const nextBtn = document.getElementById("tx-next");
@@ -534,6 +538,39 @@
     function fmtSqm(v) {
       return v != null ? `${Math.round(v).toLocaleString()}円/㎡` : "—";
     }
+    // マンションは元データに㎡単価が無いので、価格÷面積で出す（サイト内の㎡単価と同じ定義）
+    function unitOf(tx) {
+      if (tx.unit_price != null) return tx.unit_price;
+      return /マンション/.test(tx.property_type || "") && tx.trade_price && tx.area ? tx.trade_price / tx.area : null;
+    }
+    // 使われていない「価格区分」の選択欄（旧ページ）は出さない
+    const priceClass = document.getElementById("tx-price-class");
+    if (priceClass) {
+      priceClass.classList.add("hidden");
+      document.querySelector('label[for="tx-price-class"]')?.classList.add("hidden");
+    }
+    const cellText = (row, i) => (row.cells[i]?.textContent || "").trim();
+    domRows.forEach((row) => {
+      // 旧ページのマンションの㎡単価「—」を埋める（億円表示は丸めが粗いので対象外）
+      const unitCell = row.cells[4];
+      if (!unitCell || cellText(row, 4) !== "—" || !/マンション/.test(cellText(row, 1))) return;
+      const price = cellText(row, 3).match(/^([\d,]+)万円$/);
+      const area = parseFloat(cellText(row, 5).replace(/,/g, ""));
+      if (price && area > 0) unitCell.textContent = fmtSqm((Number(price[1].replace(/,/g, "")) * 10000) / area);
+    });
+
+    function renderDom() {
+      const type = typeSel?.value || "";
+      const rows = type ? domRows.filter((r) => cellText(r, 1) === type) : domRows;
+      const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+      page = Math.min(Math.max(1, page), pages);
+      const shown = new Set(rows.slice((page - 1) * PAGE, page * PAGE));
+      domRows.forEach((r) => { r.hidden = !shown.has(r); });
+      if (countEl) countEl.textContent = `${rows.length.toLocaleString()}件`;
+      if (pageInfo) pageInfo.textContent = `${page} / ${pages}ページ`;
+      if (prevBtn) prevBtn.disabled = page <= 1;
+      if (nextBtn) nextBtn.disabled = page >= pages;
+    }
 
     function render() {
       const type = typeSel?.value || "";
@@ -549,7 +586,7 @@
           <td class="px-4 py-3">${esc(tx.property_type || "—")}</td>
           <td class="px-4 py-3">${esc(tx.district_name || "—")}</td>
           <td class="px-4 py-3 text-right tabular-nums font-medium">${fmtMan(tx.trade_price)}</td>
-          <td class="px-4 py-3 text-right tabular-nums">${fmtSqm(tx.unit_price)}</td>
+          <td class="px-4 py-3 text-right tabular-nums">${fmtSqm(unitOf(tx))}</td>
           <td class="px-4 py-3 text-right tabular-nums">${tx.area ? Number(tx.area).toFixed(1) + "㎡" : "—"}</td>
           <td class="px-4 py-3 hidden md:table-cell">${esc(tx.floor_plan || "—")}</td>
           <td class="px-4 py-3 hidden lg:table-cell">${esc(tx.building_year || "—")}</td>
@@ -564,11 +601,13 @@
       if (nextBtn) nextBtn.disabled = page >= pages;
     }
 
-    if (all.length) {
-      typeSel?.addEventListener("change", () => { page = 1; render(); });
-      prevBtn?.addEventListener("click", () => { page--; render(); });
-      nextBtn?.addEventListener("click", () => { page++; render(); });
-      render();
+    const draw = all.length ? render : domRows.length ? renderDom : null;
+    if (draw) {
+      const scrollToTable = () => txPanel.scrollIntoView({ block: "start", behavior: "smooth" });
+      typeSel?.addEventListener("change", () => { page = 1; draw(); });
+      prevBtn?.addEventListener("click", () => { page--; draw(); scrollToTable(); });
+      nextBtn?.addEventListener("click", () => { page++; draw(); scrollToTable(); });
+      draw();
     }
   }
 
