@@ -15,7 +15,7 @@
     <h1 class="text-2xl md:text-3xl font-bold">{{ prefecture.name_ja }}{{ municipality.name_ja }}の不動産ニュース</h1>
     <p class="mt-2 text-slate-600">
       <a href="/price/{{ prefecture.slug }}/{{ municipality.slug }}" class="text-brand-700 hover:underline">
-        取引価格データを見る →
+        取引価格データを見る
       </a>
     </p>
     {% else %}
@@ -27,7 +27,7 @@
     <h1 class="text-2xl md:text-3xl font-bold">{{ prefecture.name_ja }}の不動産ニュース</h1>
     <p class="mt-2 text-slate-600">
       <a href="/price/{{ prefecture.slug }}" class="text-brand-700 hover:underline">
-        {{ prefecture.name_ja }}の取引価格一覧 →
+        {{ prefecture.name_ja }}の取引価格一覧
       </a>
     </p>
     {% endif %}
@@ -68,7 +68,7 @@
         <h2 class="font-bold text-sm text-slate-600 mb-3">市区町村を選ぶ</h2>
         <p class="text-xs text-slate-500 mb-3">取引データページから市区町村別ニュースへも移動できます。</p>
         <a href="/price/{{ prefecture.slug }}" class="text-sm text-brand-700 font-medium hover:underline">
-          {{ prefecture.name_ja }}の市区町村一覧 →
+          {{ prefecture.name_ja }}の市区町村一覧
         </a>
       </div>
       {% endif %}
@@ -88,13 +88,13 @@
       <div class="rounded-lg border border-slate-200 bg-slate-50 p-5">
         <h2 class="font-bold text-sm text-slate-600 mb-2">全国ニュース</h2>
         <p class="text-xs text-slate-500 mb-3">地価公示・政策などカテゴリ別の全国ニュースもご覧ください。</p>
-        <a href="/news" class="text-sm text-brand-700 font-medium hover:underline">全国ニュースへ →</a>
+        <a href="/news" class="text-sm text-brand-700 font-medium hover:underline">全国ニュースへ</a>
       </div>
     </aside>
   </div>
   {% else %}
   <p class="text-slate-500 text-sm">このエリアの記事を取得できませんでした。しばらくしてから再度お試しください。</p>
-  <a href="/news" class="inline-block mt-4 text-sm text-brand-700 font-medium hover:underline">全国ニュースを見る →</a>
+  <a href="/news" class="inline-block mt-4 text-sm text-brand-700 font-medium hover:underline">全国ニュースを見る</a>
   {% endif %}
 
   <p class="text-xs text-slate-500 mt-10 border-t border-slate-200 pt-6">
