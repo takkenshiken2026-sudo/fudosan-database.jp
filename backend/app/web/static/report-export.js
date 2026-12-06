@@ -496,7 +496,8 @@
     rightFrom = rightFrom || 1;
     var thead = "<thead style='background:#" + accent + "' class='text-white'><tr>" + headers.map(function (h, c) { return "<th class='px-3 py-2 " + (c < rightFrom ? "text-left" : "text-right") + "'>" + esc(h) + "</th>"; }).join("") + "</tr></thead>";
     var tbody = "<tbody class='divide-y divide-slate-100'>" + rows.map(function (row) { return "<tr>" + row.map(function (val, c) { return "<td class='px-3 py-2 " + (c < rightFrom ? "" : "text-right tabular-nums") + "'>" + esc(val) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody>";
-    return "<table class='w-full text-sm border border-slate-200 rounded-lg overflow-hidden'>" + thead + tbody + "</table>";
+    // スマホで列が潰れて「中／古／マ…」と1文字ずつ縦に並んでいたため、セル内は改行せず横スクロールにする
+    return "<div class='overflow-x-auto rounded-lg border border-slate-200'><table class='report-table w-full text-sm whitespace-nowrap'>" + thead + tbody + "</table></div>";
   }
   function section(title, inner, accent) {
     return "<section><h2 class='text-lg font-bold pl-3 mb-4' style='border-left:4px solid #" + accent + "'>" + esc(title) + "</h2>" + inner + "</section>";

@@ -540,11 +540,15 @@
     const PAGE = 20;
     let page = 1;
 
+    // サーバー側の format_man_yen と同じ書き方（1億円以上は「1.4億円」）
     function fmtMan(v) {
       if (v == null) return "—";
       const man = v / 10000;
+      if (man >= 10000) return `${(man / 10000).toFixed(1)}億円`;
       return man >= 1 ? `${Math.round(man).toLocaleString()}万円` : `${v.toLocaleString()}円`;
     }
+    // 全角英数字を半角に（間取り「２ＬＤＫ」→「2LDK」）
+    const half = (s) => String(s).replace(/[\uFF01-\uFF5E]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\u3000/g, " ");
     function fmtSqm(v) {
       return v != null ? `${Math.round(v).toLocaleString()}円/㎡` : "—";
     }
@@ -598,7 +602,7 @@
           <td class="px-4 py-3 text-right tabular-nums font-medium">${fmtMan(tx.trade_price)}</td>
           <td class="px-4 py-3 text-right tabular-nums">${fmtSqm(unitOf(tx))}</td>
           <td class="px-4 py-3 text-right tabular-nums">${tx.area ? Number(tx.area).toFixed(1) + "㎡" : "—"}</td>
-          <td class="px-4 py-3 hidden md:table-cell">${esc(tx.floor_plan || "—")}</td>
+          <td class="px-4 py-3 hidden md:table-cell">${esc(half(tx.floor_plan || "—"))}</td>
           <td class="px-4 py-3 hidden lg:table-cell">${esc(tx.building_year || "—")}</td>
           <td class="px-4 py-3 hidden xl:table-cell">${esc(tx.renovation || "—")}</td>
           <td class="px-4 py-3 hidden lg:table-cell">${esc(tx.city_planning || "—")}</td>
@@ -620,6 +624,86 @@
       draw();
     }
   }
+
+  // --- 取引事例の表: スマホでは1件を2行のリストで見せる（見た目は site.css の table.tx-list）---
+  // 見出しの文字で列を判定するので、旧ビルドのページや JS で描き直した行にも効く。
+  (function setupTxLists() {
+    const COLS = {
+      period: ["期間", "時期"], type: ["種別"], district: ["地区"], price: ["取引価格"],
+      unit: ["㎡単価"], area: ["面積"], plan: ["間取り"], year: ["築年"],
+    };
+    const isEmpty = (td) => {
+      const t = (td.textContent || "").trim();
+      return t === "" || t === "—" || t === "-";
+    };
+
+    function decorateRow(tr, col) {
+      const cells = tr.cells;
+      if (!cells.length) return;
+      // 1行目の左: 地区があれば地区、無い（または空欄）なら種別
+      const useDistrict = col.district != null && cells[col.district] && !isEmpty(cells[col.district]);
+      const headIdx = useDistrict ? col.district : col.type;
+      const metaKeys = (useDistrict ? ["type"] : []).concat(["period", "area", "plan", "year", "unit"]);
+      Array.from(cells).forEach((td) => {
+        td.classList.remove("tx-head", "tx-price", "tx-meta", "tx-meta-first");
+        td.toggleAttribute("data-empty", isEmpty(td));
+        td.style.order = "";
+      });
+      // 旧ビルドのページは間取りが全角（「２ＬＤＫ」）のままなので半角にそろえる
+      const planTd = col.plan != null ? cells[col.plan] : null;
+      if (planTd && /[\uFF01-\uFF5E]/.test(planTd.textContent)) {
+        planTd.textContent = planTd.textContent.replace(/[\uFF01-\uFF5E]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+      }
+      if (cells[headIdx]) cells[headIdx].classList.add("tx-head");
+      if (cells[col.price]) cells[col.price].classList.add("tx-price");
+      let first = true;
+      metaKeys.forEach((key, i) => {
+        const td = cells[col[key]];
+        if (col[key] == null || !td) return;
+        td.classList.add("tx-meta");
+        td.style.order = String(4 + i);
+        if (first && !isEmpty(td)) { td.classList.add("tx-meta-first"); first = false; }
+      });
+    }
+
+    document.querySelectorAll("table").forEach((table) => {
+      if (table.closest("#report-preview") || !table.tHead || !table.tBodies[0]) return;
+      const heads = Array.from(table.tHead.rows[0]?.cells || []).map((th) => th.textContent.trim());
+      const col = {};
+      Object.entries(COLS).forEach(([key, names]) => {
+        const i = heads.findIndex((h) => names.some((n) => h.startsWith(n)));
+        if (i >= 0) col[key] = i;
+      });
+      if (col.price == null || col.type == null || col.period == null) return;
+      table.classList.add("tx-list");
+      const tbody = table.tBodies[0];
+      const decorateAll = () => Array.from(tbody.rows).forEach((tr) => decorateRow(tr, col));
+      decorateAll();
+      // ページ送り・種別の絞り込みで行が描き直されたら付け直す
+      new MutationObserver(decorateAll).observe(tbody, { childList: true });
+
+      // 取引事例が多い表（地区ページは最大50件）は、最初の10件だけ出して「さらに表示」で足す
+      // （ページ送りのある市区町村ページの表 #tx-table は対象外）
+      if (table.id === "tx-table") return;
+      const rows = Array.from(tbody.rows);
+      const STEP = 20;
+      let shown = 10;
+      if (rows.length <= shown + 5) return;
+      const wrap = table.closest(".overflow-x-auto") || table;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "mt-3 w-full rounded-lg border border-slate-200 bg-white py-3 text-sm font-medium text-brand-700 hover:bg-slate-50 no-print";
+      const apply = () => {
+        rows.forEach((tr, i) => { tr.hidden = i >= shown; });
+        const rest = rows.length - shown;
+        btn.textContent = rest > 0 ? `さらに表示（残り${rest}件）` : "";
+        btn.hidden = rest <= 0;
+      };
+      btn.addEventListener("click", () => { shown += STEP; apply(); });
+      wrap.insertAdjacentElement("afterend", btn);
+      apply();
+    });
+  })();
 
   // --- Tab navigation ---
   // 旧ページ（「詳細 ▼」のドロップダウン付き）: メニューが横スクロール枠に切り取られて

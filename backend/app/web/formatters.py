@@ -68,3 +68,15 @@ def format_news_datetime(value: Optional[str]) -> str:
         return dt.strftime("%Y/%m/%d %H:%M")
     except (TypeError, ValueError):
         return str(value)[:16]
+
+
+# 全角の英数字・記号（！〜～）と全角スペースを半角にする。間取りの「２ＬＤＫ」を「2LDK」と表示するため。
+# NFKC 正規化は「㎡」まで「m2」に変えてしまうので、この範囲だけを置き換える。
+_HALFWIDTH = {cp: cp - 0xFEE0 for cp in range(0xFF01, 0xFF5F)}
+_HALFWIDTH[0x3000] = 0x20
+
+
+def to_halfwidth(value: Optional[str]) -> str:
+    if not value:
+        return value or ""
+    return str(value).translate(_HALFWIDTH)

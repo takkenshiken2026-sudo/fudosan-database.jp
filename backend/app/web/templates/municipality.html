@@ -98,7 +98,7 @@
       {% if pi.floor_plan_stats %}
       <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div class="text-xs text-slate-500">最多間取り</div>
-        <div class="mt-1 text-xl font-bold">{{ pi.floor_plan_stats[0].label }}</div>
+        <div class="mt-1 text-xl font-bold">{{ to_halfwidth(pi.floor_plan_stats[0].label) }}</div>
         <div class="text-xs text-slate-400 mt-1">{{ format_man_yen(pi.floor_plan_stats[0].trade_price_avg) }}</div>
       </div>
       {% endif %}
@@ -534,7 +534,7 @@
             </tr></thead>
             <tbody class="divide-y divide-slate-100">
               {% for row in pi.floor_plan_stats %}
-              <tr><td class="px-3 py-2 font-medium">{{ row.label }}</td>
+              <tr><td class="px-3 py-2 font-medium">{{ to_halfwidth(row.label) }}</td>
                 <td class="px-3 py-2 text-right tabular-nums">{{ format_count(row.transaction_count) }}</td>
                 <td class="px-3 py-2 text-right tabular-nums text-brand-700">{{ format_man_yen(row.trade_price_avg) }}</td>
                 <td class="px-3 py-2 text-right tabular-nums hidden sm:table-cell">{{ format_yen_per_sqm(row.unit_price_avg) }}</td></tr>
@@ -765,7 +765,7 @@
             <td class="px-4 py-3 text-right tabular-nums font-medium">{{ format_man_yen(tx.trade_price) }}</td>
             <td class="px-4 py-3 text-right tabular-nums">{{ format_yen_per_sqm(tx.unit_price) }}</td>
             <td class="px-4 py-3 text-right tabular-nums">{% if tx.area %}{{ "%.1f"|format(tx.area) }}㎡{% else %}—{% endif %}</td>
-            <td class="px-4 py-3 hidden md:table-cell">{{ tx.floor_plan or '—' }}</td>
+            <td class="px-4 py-3 hidden md:table-cell">{{ to_halfwidth(tx.floor_plan) or '—' }}</td>
             <td class="px-4 py-3 hidden lg:table-cell">{{ tx.building_year or '—' }}</td>
             <td class="px-4 py-3 hidden xl:table-cell">{{ tx.renovation or '—' }}</td>
             <td class="px-4 py-3 hidden lg:table-cell">{{ tx.city_planning or '—' }}</td>

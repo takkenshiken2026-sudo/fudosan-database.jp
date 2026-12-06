@@ -117,7 +117,7 @@
           <td class="px-4 py-3">{{ tx.property_type or '—' }}</td>
           <td class="px-4 py-3 text-right tabular-nums font-medium text-brand-700">{{ format_man_yen(tx.trade_price) }}</td>
           <td class="px-4 py-3 text-right tabular-nums hidden sm:table-cell">{{ format_yen_per_sqm(tx.unit_price) }}</td>
-          <td class="px-4 py-3 hidden md:table-cell">{{ tx.floor_plan or '—' }}</td>
+          <td class="px-4 py-3 hidden md:table-cell">{{ to_halfwidth(tx.floor_plan) or '—' }}</td>
           <td class="px-4 py-3 hidden lg:table-cell">{{ tx.building_year or '—' }}</td>
         </tr>
         {% endfor %}
