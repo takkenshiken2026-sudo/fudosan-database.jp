@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Optional
+import time
+from typing import Any, Optional
 
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
@@ -63,7 +64,7 @@ def _municipality_publishable_districts(
               {exclude_sql}
             GROUP BY t.district_code
             HAVING cnt >= :min_tx
-            ORDER BY cnt DESC
+            ORDER BY cnt DESC, t.district_code
             {limit_sql}
             """
         ),
@@ -74,6 +75,53 @@ def _municipality_publishable_districts(
         },
     ).all()
     return [(row[0], row[1], int(row[2])) for row in rows]
+
+
+# --- 市区町村単位の集計（同じ市区町村の地区ページで共通）-----------------------------
+# 地区ページは全国で約 7 万あり、静的ビルドでは同じ市区町村の地区が続けて描画される。
+# 市区町村全体を集計する問い合わせを地区ごとに繰り返さないよう、市区町村単位で使い回す。
+_MUNI_CACHE_TTL = 3600
+_MUNI_CACHE_SIZE = 16
+_muni_cache: dict[str, tuple[float, dict[str, Any]]] = {}
+
+
+def _municipality_level(db: Session, municipality_code: str) -> dict[str, Any]:
+    hit = _muni_cache.get(municipality_code)
+    if hit and time.time() - hit[0] < _MUNI_CACHE_TTL:
+        return hit[1]
+    muni_filters = (
+        TradeTransaction.municipality_code == municipality_code,
+        TradeTransaction.price_classification == "01",
+    )
+    publishable = _municipality_publishable_districts(db, municipality_code)
+    price_row = db.execute(
+        select(
+            func.avg(TradeTransaction.trade_price),
+            func.avg(TradeTransaction.unit_price),
+        ).where(*muni_filters, TradeTransaction.trade_price.isnot(None))
+    ).one()
+    yearly_rows = db.execute(
+        select(
+            TradeTransaction.trade_year,
+            func.count(TradeTransaction.id),
+            func.sum(TradeTransaction.trade_price),
+        )
+        .where(*muni_filters)
+        .group_by(TradeTransaction.trade_year)
+        .order_by(TradeTransaction.trade_year)
+    ).all()
+    data = {
+        "publishable": publishable,
+        "counts": {code: cnt for code, _name, cnt in publishable},
+        "avg_price": float(price_row[0]) if price_row[0] is not None else None,
+        "avg_unit_price": float(price_row[1]) if price_row[1] is not None else None,
+        "yearly_rows": [tuple(r) for r in yearly_rows],
+        "unit_parts": _type_unit_parts(db, *muni_filters),
+    }
+    if len(_muni_cache) >= _MUNI_CACHE_SIZE:
+        _muni_cache.pop(next(iter(_muni_cache)))
+    _muni_cache[municipality_code] = (time.time(), data)
+    return data
 
 
 def _find_publishable_district_by_slug(
@@ -91,26 +139,9 @@ def _find_publishable_district_by_slug(
         slug = district_area_slug(name, code, used=used)
         if slug != area_slug and code != area_slug:
             continue
-        if _district_transaction_count(db, municipality_code, code) >= DISTRICT_MIN_TRANSACTIONS:
+        if _municipality_level(db, municipality_code)["counts"].get(code, 0) >= DISTRICT_MIN_TRANSACTIONS:
             return db.get(District, code)
     return None
-
-
-def _district_transaction_count(
-    db: Session,
-    municipality_code: str,
-    district_code: str,
-) -> int:
-    return int(
-        db.scalar(
-            select(func.count(TradeTransaction.id)).where(
-                TradeTransaction.municipality_code == municipality_code,
-                TradeTransaction.district_code == district_code,
-                TradeTransaction.price_classification == "01",
-            )
-        )
-        or 0
-    )
 
 
 def _district_tx_filters(
@@ -194,7 +225,7 @@ def resolve_district(
             District.code == area_slug,
         )
     )
-    if district and _district_transaction_count(db, municipality.code, district.code) >= DISTRICT_MIN_TRANSACTIONS:
+    if district and _municipality_level(db, municipality.code)["counts"].get(district.code, 0) >= DISTRICT_MIN_TRANSACTIONS:
         return prefecture, municipality, district
 
     district = _find_publishable_district_by_slug(db, municipality.code, area_slug)
@@ -353,7 +384,7 @@ def get_district_detail(
               AND price_classification = '01'
               AND property_type IS NOT NULL AND property_type != ''
             GROUP BY property_type
-            ORDER BY cnt DESC
+            ORDER BY cnt DESC, property_type
             LIMIT 8
             """
         ),
@@ -371,12 +402,8 @@ def get_district_detail(
         for row in property_rows
     ]
 
-    sibling_candidates = _municipality_publishable_districts(
-        db,
-        municipality.code,
-        exclude_code=district.code,
-        limit=8,
-    )
+    muni_level = _municipality_level(db, muni_code)
+    sibling_candidates = [row for row in muni_level["publishable"] if row[0] != district.code][:8]
     used: set[str] = set()
     sibling_districts: list[DistrictSummary] = []
     for code, name, cnt in sibling_candidates:
@@ -411,22 +438,8 @@ def get_district_detail(
                 (latest.trade_price_avg - prev.trade_price_avg) / prev.trade_price_avg * 100
             )
 
-    muni_price_row = db.execute(
-        select(
-            func.avg(TradeTransaction.trade_price),
-            func.avg(TradeTransaction.unit_price),
-        ).where(
-            TradeTransaction.municipality_code == muni_code,
-            TradeTransaction.price_classification == "01",
-            TradeTransaction.trade_price.isnot(None),
-        )
-    ).one()
-    municipality_avg_price = (
-        float(muni_price_row[0]) if muni_price_row[0] is not None else None
-    )
-    municipality_avg_unit_price = (
-        float(muni_price_row[1]) if muni_price_row[1] is not None else None
-    )
+    municipality_avg_price = muni_level["avg_price"]
+    municipality_avg_unit_price = muni_level["avg_unit_price"]
     price_gap_pct = None
     if recent_avg_price and municipality_avg_price:
         price_gap_pct = (
@@ -446,19 +459,7 @@ def get_district_detail(
             * 100
         )
 
-    muni_yearly_rows = db.execute(
-        select(
-            TradeTransaction.trade_year,
-            func.count(TradeTransaction.id),
-            func.sum(TradeTransaction.trade_price),
-        )
-        .where(
-            TradeTransaction.municipality_code == muni_code,
-            TradeTransaction.price_classification == "01",
-        )
-        .group_by(TradeTransaction.trade_year)
-        .order_by(TradeTransaction.trade_year)
-    ).all()
+    muni_yearly_rows = muni_level["yearly_rows"]
     municipality_yearly_stats: list[YearlyStat] = []
     for row in muni_yearly_rows:
         cnt = int(row[1] or 0)
@@ -471,14 +472,7 @@ def get_district_detail(
         )
 
     attach_type_unit_prices(_type_unit_parts(db, *tx_filters), yearly_stats)
-    attach_type_unit_prices(
-        _type_unit_parts(
-            db,
-            TradeTransaction.municipality_code == muni_code,
-            TradeTransaction.price_classification == "01",
-        ),
-        municipality_yearly_stats,
-    )
+    attach_type_unit_prices(muni_level["unit_parts"], municipality_yearly_stats)
 
     return DistrictDetail(
         code=district.code,

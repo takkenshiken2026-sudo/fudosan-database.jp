@@ -179,7 +179,7 @@ def _structure_stats(db: Session, code: str, min_year: int) -> list[InsightBucke
               AND property_type LIKE '%マンション%'
             GROUP BY structure
             HAVING COUNT(*) >= :min_cnt
-            ORDER BY cnt DESC
+            ORDER BY cnt DESC, structure
             LIMIT 8
             """
         ),
@@ -212,7 +212,7 @@ def _floor_plan_stats(db: Session, code: str, min_year: int) -> list[InsightBuck
               AND property_type LIKE '%マンション%'
             GROUP BY floor_plan
             HAVING COUNT(*) >= :min_cnt
-            ORDER BY cnt DESC
+            ORDER BY cnt DESC, floor_plan
             LIMIT 10
             """
         ),
@@ -289,7 +289,7 @@ def _renovation_stats(db: Session, code: str, min_year: int) -> list[InsightBuck
               AND json_extract(raw_json, '$.Renovation') != ''
             GROUP BY renov
             HAVING COUNT(*) >= :min_cnt
-            ORDER BY cnt DESC
+            ORDER BY cnt DESC, renov
             """
         ),
         {"code": code, "min_year": min_year, "min_cnt": MIN_BUCKET_COUNT},
@@ -321,7 +321,7 @@ def _region_stats(db: Session, code: str, min_year: int) -> list[InsightBucket]:
               AND (property_type LIKE '%土地%' OR property_type LIKE '%宅地%')
             GROUP BY region
             HAVING COUNT(*) >= :min_cnt
-            ORDER BY cnt DESC
+            ORDER BY cnt DESC, region
             LIMIT 8
             """
         ),
@@ -353,7 +353,7 @@ def _city_planning_stats(db: Session, code: str, min_year: int) -> list[InsightB
               AND city_planning IS NOT NULL AND city_planning != ''
             GROUP BY city_planning
             HAVING COUNT(*) >= :min_cnt
-            ORDER BY cnt DESC
+            ORDER BY cnt DESC, city_planning
             LIMIT 8
             """
         ),
@@ -388,7 +388,7 @@ def _district_stats(db: Session, code: str, min_year: int) -> list[InsightBucket
               AND district_code IS NOT NULL AND district_code != ''
             GROUP BY district_code
             HAVING COUNT(*) >= :min_cnt
-            ORDER BY cnt DESC
+            ORDER BY cnt DESC, district_code
             LIMIT 10
             """
         ),

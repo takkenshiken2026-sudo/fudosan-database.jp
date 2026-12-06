@@ -1432,7 +1432,7 @@ def list_stations_for_prefecture(
             StationPassenger.latest_passengers.isnot(None),
             StationPassenger.latest_passengers > 0,
         )
-        .order_by(StationPassenger.latest_passengers.desc())
+        .order_by(StationPassenger.latest_passengers.desc(), StationPassenger.id)
         .limit(limit)
     ).all()
     return [_station_to_summary(row, pref) for row in rows]
@@ -1509,7 +1509,7 @@ def search_stations(db: Session, query: str, *, limit: int = 15) -> list[Station
     rows = db.scalars(
         select(StationPassenger)
         .where(StationPassenger.station_name.contains(q), StationPassenger.latest_passengers > 0)
-        .order_by(StationPassenger.latest_passengers.desc().nullslast())
+        .order_by(StationPassenger.latest_passengers.desc().nullslast(), StationPassenger.id)
         .limit(limit)
     ).all()
     return [_station_to_summary(row, prefs.get(row.prefecture_code or "")) for row in rows]

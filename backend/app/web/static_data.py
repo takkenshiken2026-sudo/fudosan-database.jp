@@ -153,7 +153,7 @@ def station_shards(db: Session) -> dict[str, list[list[Any]]]:
     rows = db.scalars(
         select(StationPassenger)
         .where(StationPassenger.latest_passengers > 0)
-        .order_by(StationPassenger.latest_passengers.desc())
+        .order_by(StationPassenger.latest_passengers.desc(), StationPassenger.id)
     ).all()
     for s in rows:
         if not s.station_name:

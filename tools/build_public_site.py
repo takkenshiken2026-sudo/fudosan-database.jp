@@ -288,9 +288,38 @@ def _render_paths_chunk(
     return out
 
 
+def _ensure_query_stats() -> None:
+    """SQLite の統計情報（sqlite_stat1）が無ければ作る。
+
+    統計が無いと、SQLite は「市区町村コード＋地区コード」の絞り込みにも
+    price_classification の索引（ほぼ全件が '01'）を選び、地区 1 件のために全国の取引を
+    読む。約 146 万件の合成データでは、地区ページ 1 件が 1.3 秒 → 0.08 秒になった。
+    統計表を足すだけで、取引データ自体は変えない。
+    """
+    import sqlite3
+
+    url = os.environ.get("DATABASE_URL", "")
+    if not url.startswith("sqlite:///"):
+        return
+    path = url[len("sqlite:///") :]
+    con = sqlite3.connect(path)
+    try:
+        if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_stat1'").fetchone():
+            return
+        t0 = time.time()
+        print("SQLite の統計情報が無いため作成します（ANALYZE。初回のみ）...")
+        con.execute("PRAGMA analysis_limit = 2000")  # 索引ごとに標本を読むだけにして短時間で終える
+        con.execute("ANALYZE")
+        con.commit()
+        print(f"  完了（{time.time() - t0:.1f} 秒）")
+    finally:
+        con.close()
+
+
 def build(*, full: bool = False, db_path: Path | None = None, jobs: int = 1, resume: bool = False) -> None:
     _configure_env(db_path, full=full)
     sys.path.insert(0, str(BACKEND))
+    _ensure_query_stats()
 
     if resume and OUT.exists():
         OUT.mkdir(parents=True, exist_ok=True)

@@ -137,7 +137,7 @@ def latest_complete_quarter(counts: dict[int, int]) -> Optional[tuple[int, int]]
     return quarter_from_index(latest)
 
 
-@dataclass
+@dataclass(slots=True)  # 全国分（約140万件）を持つので、1 件あたりのメモリを抑える
 class _Row:
     kind: str
     qidx: int
@@ -233,7 +233,8 @@ def _query_rows(
         q = q.where(TradeTransaction.municipality_code == municipality_code)
     if district_code:
         q = q.where(TradeTransaction.district_code == district_code)
-    for code, ptype, y, qq, price, area, unit in db.execute(q):
+    # 全国分は 100 万件を超えるので、まとめて読み込まず少しずつ受け取る（メモリ節約）
+    for code, ptype, y, qq, price, area, unit in db.execute(q.execution_options(yield_per=20_000)):
         kind = classify(ptype)
         if not kind or not y or not qq:
             continue
