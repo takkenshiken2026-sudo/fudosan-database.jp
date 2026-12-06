@@ -51,6 +51,16 @@
     });
   }
 
+  // --- ヘッダーの高さを CSS 変数 --header-h に入れる（市区町村ページのタブ列を真下に固定するため）---
+  const siteHeader = document.querySelector('header[role="banner"]');
+  if (siteHeader) {
+    const setHeaderH = () =>
+      document.documentElement.style.setProperty("--header-h", `${siteHeader.offsetHeight}px`);
+    setHeaderH();
+    if (typeof ResizeObserver === "function") new ResizeObserver(setHeaderH).observe(siteHeader);
+    else window.addEventListener("resize", setHeaderH);
+  }
+
   // --- Mobile bottom nav active state ---
   const path = location.pathname;
   document.querySelectorAll(".mobile-nav-item").forEach((el) => {

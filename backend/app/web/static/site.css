@@ -39,6 +39,33 @@ table td {
   overflow-y: auto;
 }
 
+/* スマホ: ヘッダーの検索欄は幅が狭いので、候補はヘッダーの全幅に出す
+   （欄の幅に合わせると「渋／谷／区」と1文字ずつ折り返していた） */
+@media (max-width: 639px) {
+  #global-search-wrap {
+    position: static;
+  }
+  #global-search-wrap .search-dropdown {
+    left: 8px;
+    right: 8px;
+  }
+}
+
+/* タブレット幅（768〜1023px）: PC用メニュー6項目が入りきらず横にはみ出していたので、
+   ハンバーガーメニューにする。新しいテンプレートは lg:flex で同じ動きになっている。
+   旧ビルドのページ（md:flex）にも効くよう、Tailwind のクラスより強い指定にしている。 */
+@media (min-width: 768px) and (max-width: 1023px) {
+  header[role="banner"] nav[aria-label="メインナビゲーション"] {
+    display: none;
+  }
+  header[role="banner"] #mobile-menu-btn {
+    display: block;
+  }
+  header[role="banner"] #mobile-menu:not(.hidden) {
+    display: flex;
+  }
+}
+
 /* トップの検索窓: 直後の「全国の推移」などのカード列（同じ z-10）より手前に候補を出す */
 .z-10:has(#hero-search-wrap) {
   z-index: 20;
@@ -183,7 +210,8 @@ table td {
 /* Sticky subnav */
 .subnav-sticky {
   position: sticky;
-  top: 57px;
+  /* ヘッダーの高さ（site.js が実測して --header-h に入れる。未設定時は旧ヘッダーの 57px） */
+  top: var(--header-h, 57px);
   z-index: 40;
   background: rgba(248, 250, 252, 0.95);
   backdrop-filter: blur(8px);
@@ -601,6 +629,17 @@ table td {
   backdrop-filter: blur(8px);
   border-top: 1px solid #e2e8f0;
   padding-bottom: env(safe-area-inset-bottom, 0);
+}
+
+/* スマホ: 画面下に固定の下部ナビがあるので、フッターの最後の行が隠れないよう余白を足す */
+@media (max-width: 767px) {
+  body.has-mobile-nav > footer {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+  /* 旧ビルドのページは main に下部ナビ分の余白があり、フッターの上が空きすぎるので消す */
+  body.has-mobile-nav > main.pb-16 {
+    padding-bottom: 0;
+  }
 }
 
 .mobile-nav-item {
