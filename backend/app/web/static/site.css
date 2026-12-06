@@ -862,3 +862,34 @@ div:has(> .rank-block__title) + .overflow-x-auto tbody tr { border-bottom: 1px s
 @media (min-width: 768px) {
   .report-cta { flex-direction: row; align-items: center; justify-content: space-between; }
 }
+
+/* 数字の並び（箱の代わり）。列の数が変わっても、セル間の縦線と行間の横線が自動で引かれる。
+   各セルの ::before（左の縦線）・::after（上の横線）を列のすき間の中央に置き、
+   外側にはみ出す線（1列目の縦線など）は overflow:hidden で隠す。 */
+.stat-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 2rem;
+  overflow: hidden;
+  border-bottom: 1px solid #e2e8f0;
+}
+.stat-strip > * { position: relative; padding: 0.875rem 0; min-width: 0; }
+.stat-strip > *::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1rem; border-left: 1px solid #e2e8f0; }
+.stat-strip > *::after { content: ""; position: absolute; top: 0; left: -1rem; right: -1rem; border-top: 1px solid #e2e8f0; }
+@media (min-width: 640px) {
+  .stat-strip--3, .stat-strip--5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .stat-strip--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .stat-strip--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+.stat-strip__label { font-size: 0.8125rem; color: #475569; }
+.stat-strip__value { margin-top: 0.125rem; font-size: 1.25rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; line-height: 1.3; }
+@media (min-width: 640px) { .stat-strip__value { font-size: 1.5rem; } }
+/* 5列は1列が狭いので、数字を一段小さく */
+.stat-strip--5 .stat-strip__value { font-size: 1.125rem; }
+.stat-strip__value--text { font-size: 1rem !important; line-height: 1.4; }
+.stat-strip__sub { margin-top: 0.125rem; font-size: 0.75rem; color: #64748b; font-variant-numeric: tabular-nums; }
+
+/* サイドバーのまとまり: 箱ではなく上の太線で区切る */
+.side-block { border-top: 2px solid #0f172a; padding-top: 0.75rem; }

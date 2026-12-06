@@ -14,10 +14,11 @@
 
 {# KPI stat card #}
 {% macro stat_card(label, value, sub='') %}
-<div class="rounded-lg border border-slate-200 bg-white p-5 transition">
-  <div class="text-sm text-slate-500">{{ label }}</div>
-  <div class="mt-1 text-2xl font-bold text-brand-700 tabular-nums">{{ value }}</div>
-  {% if sub %}<div class="mt-1 text-xs text-slate-500">{{ sub }}</div>{% endif %}
+{# stat-strip（縦線区切りの数字の並び）の1マス。親に class="stat-strip" を付けて使う #}
+<div>
+  <div class="stat-strip__label">{{ label }}</div>
+  <div class="stat-strip__value">{{ value }}</div>
+  {% if sub %}<div class="stat-strip__sub">{{ sub }}</div>{% endif %}
 </div>
 {% endmacro %}
 
@@ -31,39 +32,39 @@
 
 {# 相場カード（種別ごとの中央値・前年比）。ts: TypeMarketSummary, land: LandPriceSummary #}
 {% macro market_cards(ts, land, show_land=true) %}
-<div class="grid grid-cols-2 {{ 'lg:grid-cols-4' if show_land else 'lg:grid-cols-3' }} gap-3">
+<div class="stat-strip {{ 'stat-strip--4' if show_land else 'stat-strip--3' }}">
   {% set m = ts.mansion if ts else none %}
   {% set l = ts.land if ts else none %}
   {% set h = ts.house if ts else none %}
-  <div class="rounded-lg border border-slate-200 bg-white p-4">
-    <div class="text-xs sm:text-sm text-slate-500">中古マンション</div>
-    <div class="mt-1 text-xl sm:text-2xl font-bold text-brand-700 tabular-nums">{{ format_man_yen(m.median_price) if m else '—' }}</div>
-    <div class="mt-1 text-xs text-slate-500 tabular-nums">{% if m and m.median_unit_price %}{{ format_man_per_sqm(m.median_unit_price) }}{% elif not m %}取引が少なく算出なし{% endif %}</div>
-    {% if m %}<div class="mt-1 text-xs text-slate-500">前年比 {{ change_badge(m.yoy_pct) }}</div>{% endif %}
+  <div>
+    <div class="stat-strip__label">中古マンション</div>
+    <div class="stat-strip__value">{{ format_man_yen(m.median_price) if m else '—' }}</div>
+    <div class="stat-strip__sub">{% if m and m.median_unit_price %}{{ format_man_per_sqm(m.median_unit_price) }}{% elif not m %}取引が少なく算出なし{% endif %}</div>
+    {% if m %}<div class="stat-strip__sub">前年比 {{ change_badge(m.yoy_pct) }}</div>{% endif %}
   </div>
-  <div class="rounded-lg border border-slate-200 bg-white p-4">
-    <div class="text-xs sm:text-sm text-slate-500">土地（坪単価）</div>
-    <div class="mt-1 text-xl sm:text-2xl font-bold text-brand-700 tabular-nums">{{ format_man_per_tsubo(l.median_tsubo_price) if l and l.median_tsubo_price else '—' }}</div>
-    <div class="mt-1 text-xs text-slate-500 tabular-nums">{% if l and l.median_unit_price %}{{ format_man_per_sqm(l.median_unit_price) }}{% elif not l %}取引が少なく算出なし{% endif %}</div>
-    {% if l %}<div class="mt-1 text-xs text-slate-500">前年比 {{ change_badge(l.yoy_pct) }}</div>{% endif %}
+  <div>
+    <div class="stat-strip__label">土地（坪単価）</div>
+    <div class="stat-strip__value">{{ format_man_per_tsubo(l.median_tsubo_price) if l and l.median_tsubo_price else '—' }}</div>
+    <div class="stat-strip__sub">{% if l and l.median_unit_price %}{{ format_man_per_sqm(l.median_unit_price) }}{% elif not l %}取引が少なく算出なし{% endif %}</div>
+    {% if l %}<div class="stat-strip__sub">前年比 {{ change_badge(l.yoy_pct) }}</div>{% endif %}
   </div>
-  <div class="rounded-lg border border-slate-200 bg-white p-4">
-    <div class="text-xs sm:text-sm text-slate-500">戸建（土地と建物）</div>
-    <div class="mt-1 text-xl sm:text-2xl font-bold text-brand-700 tabular-nums">{{ format_man_yen(h.median_price) if h else '—' }}</div>
-    <div class="mt-1 text-xs text-slate-500">{% if h %}{{ format_count(h.count) }}件の中央値{% else %}取引が少なく算出なし{% endif %}</div>
-    {% if h %}<div class="mt-1 text-xs text-slate-500">前年比 {{ change_badge(h.yoy_pct) }}</div>{% endif %}
+  <div>
+    <div class="stat-strip__label">戸建（土地と建物）</div>
+    <div class="stat-strip__value">{{ format_man_yen(h.median_price) if h else '—' }}</div>
+    <div class="stat-strip__sub">{% if h %}{{ format_count(h.count) }}件の中央値{% else %}取引が少なく算出なし{% endif %}</div>
+    {% if h %}<div class="stat-strip__sub">前年比 {{ change_badge(h.yoy_pct) }}</div>{% endif %}
   </div>
   {% if show_land %}
-  <div class="rounded-lg border border-slate-200 bg-white p-4">
+  <div>
     {% if land and land.point_count > 0 %}
-    <div class="text-xs sm:text-sm text-slate-500">地価公示（{{ land.latest_year }}年）</div>
-    <div class="mt-1 text-xl sm:text-2xl font-bold text-brand-700 tabular-nums">{{ format_man_per_tsubo(land.avg_unit_price * 3.305785) }}</div>
-    <div class="mt-1 text-xs text-slate-500 tabular-nums">{{ format_man_per_sqm(land.avg_unit_price) }}・{{ format_count(land.point_count) }}地点の平均</div>
-    <div class="mt-1 text-xs text-slate-500">前年比 {{ change_badge(land.yoy_change_avg) }}</div>
+    <div class="stat-strip__label">地価公示（{{ land.latest_year }}年）</div>
+    <div class="stat-strip__value">{{ format_man_per_tsubo(land.avg_unit_price * 3.305785) }}</div>
+    <div class="stat-strip__sub">{{ format_man_per_sqm(land.avg_unit_price) }}・{{ format_count(land.point_count) }}地点の平均</div>
+    <div class="stat-strip__sub">前年比 {{ change_badge(land.yoy_change_avg) }}</div>
     {% else %}
-    <div class="text-xs sm:text-sm text-slate-500">地価公示</div>
-    <div class="mt-1 text-xl sm:text-2xl font-bold text-slate-500">—</div>
-    <div class="mt-1 text-xs text-slate-500">調査地点なし</div>
+    <div class="stat-strip__label">地価公示</div>
+    <div class="stat-strip__value text-slate-500">—</div>
+    <div class="stat-strip__sub">調査地点なし</div>
     {% endif %}
   </div>
   {% endif %}

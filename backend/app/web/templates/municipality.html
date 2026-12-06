@@ -34,19 +34,19 @@
 
     <div class="mt-4 flex flex-wrap items-center gap-2 no-print">
       <a href="/estimate?pref={{ detail.prefecture_slug }}&amp;muni={{ detail.slug }}" data-track="estimate_cta" data-area="{{ detail.prefecture_slug }}/{{ detail.slug }}"
-         class="inline-flex items-center rounded-full bg-brand-700 px-5 py-2 text-sm text-white font-medium hover:bg-brand-800 transition">
-        広さ・築年数で相場を試算 →
+         class="inline-flex items-center rounded-md bg-brand-700 px-4 py-2 text-sm text-white font-medium hover:bg-brand-800 transition">
+        広さ・築年数で相場を試算
       </a>
       <a href="/compare/?a={{ detail.prefecture_slug }}/{{ detail.slug }}" data-track="compare_cta"
-         class="inline-flex items-center rounded-full border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition">
+         class="inline-flex items-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition">
         他エリアと比較
       </a>
       <a href="/report/{{ detail.prefecture_slug }}/{{ detail.slug }}" data-track="report_cta"
-         class="inline-flex items-center rounded-full border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition">
+         class="inline-flex items-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition">
         レポートを作成
       </a>
       <button type="button" id="share-btn"
-              class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition"
+              class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition"
               data-share-url="{{ seo.canonical_url }}">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
         共有
@@ -92,28 +92,28 @@
     {% set pi = detail.purchase_insights %}
     <div class="flex items-end justify-between gap-3 mb-4">
       <h2 class="text-lg font-bold">購入判断のポイント</h2>
-      <a href="#insights" class="text-sm text-brand-700 hover:underline shrink-0">詳細を見る</a>
+      <a href="#insights" class="text-sm text-brand-700 underline underline-offset-2 hover:no-underline shrink-0">購入の参考データを見る</a>
     </div>
-    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
+    <div class="stat-strip stat-strip--3 mb-10">
       {% if pi.floor_plan_stats %}
-      <div class="rounded-lg border border-slate-200 bg-white p-4">
-        <div class="text-xs text-slate-500">最多間取り</div>
-        <div class="mt-1 text-xl font-bold">{{ to_halfwidth(pi.floor_plan_stats[0].label) }}</div>
-        <div class="text-xs text-slate-500 mt-1">{{ format_man_yen(pi.floor_plan_stats[0].trade_price_avg) }}</div>
+      <div>
+        <div class="stat-strip__label">いちばん多い間取り</div>
+        <div class="stat-strip__value">{{ to_halfwidth(pi.floor_plan_stats[0].label) }}</div>
+        <div class="stat-strip__sub">平均 {{ format_man_yen(pi.floor_plan_stats[0].trade_price_avg) }}</div>
       </div>
       {% endif %}
       {% if pi.age_bucket_stats %}
-      <div class="rounded-lg border border-slate-200 bg-white p-4">
-        <div class="text-xs text-slate-500">最多築年帯</div>
-        <div class="mt-1 text-xl font-bold">{{ pi.age_bucket_stats[0].label }}</div>
-        <div class="text-xs text-slate-500 mt-1">{{ format_man_yen(pi.age_bucket_stats[0].trade_price_avg) }}</div>
+      <div>
+        <div class="stat-strip__label">いちばん多い築年数</div>
+        <div class="stat-strip__value">{{ pi.age_bucket_stats[0].label }}</div>
+        <div class="stat-strip__sub">平均 {{ format_man_yen(pi.age_bucket_stats[0].trade_price_avg) }}</div>
       </div>
       {% endif %}
       {% if pi.city_planning_stats %}
-      <div class="rounded-lg border border-slate-200 bg-white p-4">
-        <div class="text-xs text-slate-500">主な用途地域</div>
-        <div class="mt-1 text-base font-bold leading-snug">{{ pi.city_planning_stats[0].label }}</div>
-        <div class="text-xs text-slate-500 mt-1">{{ format_count(pi.city_planning_stats[0].transaction_count) }}件</div>
+      <div>
+        <div class="stat-strip__label">主な用途地域</div>
+        <div class="stat-strip__value stat-strip__value--text">{{ pi.city_planning_stats[0].label }}</div>
+        <div class="stat-strip__sub">{{ format_count(pi.city_planning_stats[0].transaction_count) }}件</div>
       </div>
       {% endif %}
     </div>
@@ -121,17 +121,17 @@
 
     {% if detail.cross_metrics %}
     <h2 class="text-lg font-bold mb-3">相場 × 暮らし</h2>
-    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
+    <div class="stat-strip stat-strip--4 mb-10">
       {% for m in detail.cross_metrics %}
-      <div class="rounded-lg border border-slate-200 bg-white p-4">
-        <div class="text-xs text-slate-500">{{ m.label }}</div>
-        <div class="mt-1 text-xl font-bold text-brand-700 tabular-nums">
+      <div>
+        <div class="stat-strip__label">{{ m.label }}</div>
+        <div class="stat-strip__value">
           {% if m.unit == '%' %}{{ "%.1f"|format(m.value) }}%
           {% elif m.unit == 'pt差' %}{{ "%+.1f"|format(m.value) }}pt
           {% else %}{{ "%.1f"|format(m.value) }}{{ m.unit }}{% endif %}
         </div>
         {% if m.description %}
-        <p class="mt-1.5 text-xs text-slate-500 leading-snug">{{ m.description }}</p>
+        <p class="stat-strip__sub leading-snug">{{ m.description }}</p>
         {% endif %}
       </div>
       {% endfor %}
@@ -141,36 +141,41 @@
     {% if detail.similar_municipalities %}
     <div class="flex items-end justify-between gap-3 mb-3">
       <h2 class="text-lg font-bold">価格帯が近いエリア</h2>
-      <a href="/compare/?a={{ detail.prefecture_slug }}/{{ detail.slug }}" class="text-sm text-brand-700 hover:underline shrink-0">比較ツール</a>
+      <a href="/compare/?a={{ detail.prefecture_slug }}/{{ detail.slug }}" class="text-sm text-brand-700 underline underline-offset-2 hover:no-underline shrink-0">比較ツールを開く</a>
     </div>
-    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-10">
-      {% for m in detail.similar_municipalities %}
-      <div class="rounded-lg border border-slate-200 bg-white p-4">
-        <div class="flex items-start justify-between gap-2">
-          <a href="/price/{{ detail.prefecture_slug }}/{{ m.slug }}" class="font-medium text-ink-900 hover:text-brand-700">{{ m.name_ja }}</a>
-          <div class="text-xs text-slate-500 tabular-nums shrink-0">類似 {{ "%.0f"|format(m.similarity_score) }}</div>
-        </div>
-        <div class="mt-1 text-sm text-brand-700 tabular-nums">マンション中央値 {{ format_man_yen(m.median_price) }}</div>
-        {% if m.similarity_reasons %}
-        <div class="mt-1.5 text-xs text-slate-500">{{ m.similarity_reasons[0] }}</div>
-        {% endif %}
-        <a href="{{ compare_url(detail.prefecture_slug, detail.slug, detail.prefecture_slug, m.slug) }}"
-           class="inline-block mt-2 text-xs font-medium text-brand-700 hover:underline">このエリアと比較 →</a>
-      </div>
-      {% endfor %}
+    <div class="overflow-x-auto mb-10">
+      <table class="w-full text-sm">
+        <thead class="rank-block__head"><tr>
+          <th class="py-2 pr-3">エリア</th>
+          <th class="py-2 px-3 text-right whitespace-nowrap">マンション中央値</th>
+          <th class="py-2 px-3 hidden sm:table-cell">近い理由</th>
+          <th class="py-2 pl-3 text-right"><span class="sr-only">比較</span></th>
+        </tr></thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for m in detail.similar_municipalities %}
+          <tr>
+            <td class="py-2.5 pr-3"><a href="/price/{{ detail.prefecture_slug }}/{{ m.slug }}" class="font-medium text-ink-900 hover:text-brand-700 hover:underline">{{ m.name_ja }}</a>
+              {% if m.similarity_reasons %}<span class="block text-xs text-slate-500 sm:hidden">{{ m.similarity_reasons[0] }}</span>{% endif %}</td>
+            <td class="py-2.5 px-3 text-right tabular-nums">{{ format_man_yen(m.median_price) }}</td>
+            <td class="py-2.5 px-3 text-slate-600 hidden sm:table-cell">{{ m.similarity_reasons[0] if m.similarity_reasons else '' }}</td>
+            <td class="py-2.5 pl-3 text-right whitespace-nowrap"><a href="{{ compare_url(detail.prefecture_slug, detail.slug, detail.prefecture_slug, m.slug) }}" class="text-brand-700 underline underline-offset-2 hover:no-underline">比較</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
     {% endif %}
 
     {% if regional_news and regional_news['items'] %}
-    <div class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-4 mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div class="report-cta mb-10">
       <div>
         <h2 class="text-base font-bold text-ink-900">相場判断の参考ニュース</h2>
         <p class="mt-1 text-sm text-slate-500">地価・取引・住宅市場など、このエリアの関連記事（{{ regional_news['items'] | length }}件）</p>
       </div>
-      <div class="flex flex-wrap gap-2 shrink-0">
-        <a href="#news" class="inline-flex items-center rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:border-brand-400 hover:text-brand-700 transition">ページ内で見る</a>
-        <a href="/news/area/{{ detail.prefecture_slug }}/{{ detail.slug }}"
-           class="inline-flex items-center rounded-full bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 transition">一覧へ →</a>
+      <div class="flex flex-wrap items-center gap-3 shrink-0">
+        <a href="#news" class="text-sm text-brand-700 underline underline-offset-2 hover:no-underline">このページで読む</a>
+        <span class="text-slate-300" aria-hidden="true">|</span>
+        <a href="/news/area/{{ detail.prefecture_slug }}/{{ detail.slug }}" class="text-sm text-brand-700 underline underline-offset-2 hover:no-underline">ニュース一覧へ</a>
       </div>
     </div>
     {% endif %}
@@ -179,15 +184,15 @@
     <h2 class="text-lg font-bold mb-4">価格・取引件数の推移</h2>
     <div class="grid lg:grid-cols-2 gap-6 mb-6">
       {% if detail.yearly_stats %}
-      <div class="rounded-lg border border-slate-200 bg-white p-5">
+      <div class="border-t border-slate-200 pt-4">
         <div class="chart-card"><canvas id="chart-yearly-count"></canvas></div>
       </div>
-      <div class="rounded-lg border border-slate-200 bg-white p-5">
+      <div class="border-t border-slate-200 pt-4">
         <div class="chart-card"><canvas id="chart-yearly-price"></canvas></div>
       </div>
       {% endif %}
       {% if detail.quarterly_chart %}
-      <div class="rounded-lg border border-slate-200 bg-white p-5 lg:col-span-2">
+      <div class="border-t border-slate-200 pt-4 lg:col-span-2">
         <div class="chart-card chart-card--tall"><canvas id="chart-quarterly-price"></canvas></div>
       </div>
       {% endif %}
@@ -197,7 +202,7 @@
     {% if detail.quarterly_stats %}
     <details class="group mb-8">
       <summary class="cursor-pointer text-sm font-medium text-brand-700 mb-3 list-none">四半期データ（表）を表示</summary>
-      <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div class="overflow-x-auto border-t border-slate-200">
         <table class="w-full text-sm">
           <thead class="bg-slate-50 text-slate-600">
             <tr>
@@ -228,10 +233,10 @@
       <a href="#land" class="text-sm text-brand-700 hover:underline shrink-0">マップ・地点一覧</a>
     </div>
     <div class="grid lg:grid-cols-2 gap-6 mb-2">
-      <div class="rounded-lg border border-slate-200 bg-white p-5">
+      <div class="border-t border-slate-200 pt-4">
         <div class="chart-card"><canvas id="chart-muni-land-overview"></canvas></div>
       </div>
-      <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div class="overflow-x-auto border-t border-slate-200">
         <table class="w-full text-sm">
           <thead class="bg-slate-50 text-slate-600">
             <tr>
@@ -270,11 +275,11 @@
       {% if detail.estat_insights.latest_year %}（主な調査年: {{ detail.estat_insights.latest_year }}年頃）{% endif %}
     </p>
 
-    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+    <div class="stat-strip stat-strip--3 mb-10">
       {% for item in detail.estat_insights.highlights %}
-      <div class="rounded-lg border border-slate-200 bg-white p-5">
-        <div class="text-sm text-slate-500">{{ item.label }}</div>
-        <div class="mt-1 text-2xl font-bold text-brand-700 tabular-nums">
+      <div>
+        <div class="stat-strip__label">{{ item.label }}</div>
+        <div class="stat-strip__value">
           {% if item.unit == '円' %}
             {{ "{:,.0f}".format(item.value) }}<span class="text-base font-medium text-slate-600">円</span>
           {% elif item.unit == '％' %}
@@ -287,7 +292,7 @@
             {{ "{:,.1f}".format(item.value) }}{% if item.unit %}<span class="text-base font-medium text-slate-600">{{ item.unit }}</span>{% endif %}
           {% endif %}
         </div>
-        <div class="mt-1 text-xs text-slate-500">
+        <div class="stat-strip__sub">
           {% if item.year %}{{ item.year }}年 · {% endif %}{{ item.source }}
         </div>
       </div>
@@ -304,12 +309,12 @@
 
     <div class="grid lg:grid-cols-2 gap-6 mb-8">
       {% if detail.estat_insights.population_series | length >= 2 %}
-      <div class="rounded-lg border border-slate-200 bg-white p-5">
+      <div class="border-t border-slate-200 pt-4">
         <div class="chart-card"><canvas id="chart-estat-population"></canvas></div>
       </div>
       {% endif %}
       {% if detail.estat_insights.building_age_chart %}
-      <div class="rounded-lg border border-slate-200 bg-white p-5">
+      <div class="border-t border-slate-200 pt-4">
         <div class="chart-card chart-card--tall"><canvas id="chart-estat-building-age"></canvas></div>
       </div>
       {% endif %}
@@ -317,7 +322,7 @@
 
     {% if detail.estat_insights.details %}
     <h3 class="text-base font-bold mb-3">詳細指標</h3>
-    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white mb-6">
+    <div class="overflow-x-auto border-t border-slate-200 mb-6">
       <table class="min-w-full text-sm">
         <thead class="bg-slate-50 text-slate-600">
           <tr>
@@ -363,14 +368,14 @@
       | selectattr('trade_quarter', 'equalto', detail.latest_quarter)
       | list %}
     <div class="grid md:grid-cols-2 gap-6 mb-8">
-      <div class="rounded-lg border border-slate-200 bg-white p-5">
+      <div class="border-t border-slate-200 pt-4">
         <div class="chart-card"><canvas id="chart-property-mix"></canvas></div>
       </div>
-      <div class="rounded-lg border border-slate-200 bg-white p-5">
+      <div class="border-t border-slate-200 pt-4">
         <div class="chart-card"><canvas id="chart-property-price"></canvas></div>
       </div>
     </div>
-    <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
+    <div class="overflow-hidden border-t border-slate-200">
       <table class="w-full text-sm">
         <thead class="bg-slate-50 text-slate-600">
           <tr>
@@ -410,8 +415,8 @@
     <p class="text-sm text-slate-500 mb-6">{{ pi.period_label }}の取引価格（{{ pi.sample_years }}年分）に基づく集計です。匿名化された公示データのため、個別物件の条件とは異なります。</p>
 
     {% if pi.market_summary %}
-    <div class="rounded-lg border border-brand-200 bg-brand-50/50 p-5 mb-8">
-      <h3 class="text-sm font-semibold text-brand-900 mb-3">{{ pi.market_summary.property_label }}の価格分布（{{ format_count(pi.market_summary.sample_count) }}件）</h3>
+    <div class="border-t border-slate-200 pt-5 mb-10">
+      <h3 class="text-base font-semibold text-ink-900 mb-3">{{ pi.market_summary.property_label }}の価格分布（{{ format_count(pi.market_summary.sample_count) }}件）</h3>
       <div class="grid grid-cols-2 sm:grid-cols-5 gap-4 text-sm">
         <div>
           <div class="text-slate-500">下位25%</div>
@@ -441,10 +446,10 @@
     {% if pi.price_bracket_stats %}
     <div class="mb-8">
       <h3 class="text-sm font-semibold text-slate-700 mb-3">中古マンション：価格帯別の取引件数</h3>
-      <div class="rounded-lg border border-slate-200 bg-white p-4 mb-3 max-w-2xl">
+      <div class="border-t border-slate-200 pt-4 mb-3 max-w-2xl">
         <div class="chart-card chart-card--compact"><canvas id="chart-insight-bracket"></canvas></div>
       </div>
-      <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white max-w-2xl">
+      <div class="overflow-x-auto border-t border-slate-200 max-w-2xl">
         <table class="w-full text-sm">
           <thead class="bg-slate-50 text-slate-600"><tr>
             <th class="px-3 py-2 text-left">価格帯</th>
@@ -467,8 +472,8 @@
     {% endif %}
 
     {% if pi.price_comparison %}
-    <div class="rounded-lg border border-amber-200 bg-amber-50/80 p-5 mb-8">
-      <h3 class="text-sm font-semibold text-amber-900 mb-2">取引価格 vs 成約価格</h3>
+    <div class="border-t border-slate-200 pt-5 mb-10">
+      <h3 class="text-base font-semibold text-ink-900 mb-3">取引価格 vs 成約価格</h3>
       <div class="grid sm:grid-cols-3 gap-4 text-sm">
         <div>
           <div class="text-slate-500">取引価格（公示）</div>
@@ -494,8 +499,8 @@
     {% endif %}
 
     {% if pi.land_trade_gap %}
-    <div class="rounded-lg border border-emerald-200 bg-emerald-50/60 p-5 mb-8">
-      <h3 class="text-sm font-semibold text-emerald-900 mb-2">土地取引㎡単価 vs 地価公示</h3>
+    <div class="border-t border-slate-200 pt-5 mb-10">
+      <h3 class="text-base font-semibold text-ink-900 mb-3">土地取引㎡単価 vs 地価公示</h3>
       <div class="grid sm:grid-cols-3 gap-4 text-sm">
         <div>
           <div class="text-slate-500">土地取引の平均㎡単価</div>
@@ -521,10 +526,10 @@
       {% if pi.floor_plan_stats %}
       <div>
         <h3 class="text-sm font-semibold text-slate-700 mb-3">中古マンション：間取り別平均価格</h3>
-        <div class="rounded-lg border border-slate-200 bg-white p-4 mb-3">
+        <div class="border-t border-slate-200 pt-4 mb-3">
           <div class="chart-card chart-card--compact"><canvas id="chart-insight-floorplan"></canvas></div>
         </div>
-        <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <div class="overflow-x-auto border-t border-slate-200">
           <table class="w-full text-sm">
             <thead class="bg-slate-50 text-slate-600"><tr>
               <th class="px-3 py-2 text-left">間取り</th>
@@ -548,10 +553,10 @@
       {% if pi.age_bucket_stats %}
       <div>
         <h3 class="text-sm font-semibold text-slate-700 mb-3">中古マンション：築年数別平均価格</h3>
-        <div class="rounded-lg border border-slate-200 bg-white p-4 mb-3">
+        <div class="border-t border-slate-200 pt-4 mb-3">
           <div class="chart-card chart-card--compact"><canvas id="chart-insight-age"></canvas></div>
         </div>
-        <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <div class="overflow-x-auto border-t border-slate-200">
           <table class="w-full text-sm">
             <thead class="bg-slate-50 text-slate-600"><tr>
               <th class="px-3 py-2 text-left">築年数</th>
@@ -575,7 +580,7 @@
 
     {% if pi.renovation_stats %}
     <h3 class="text-sm font-semibold text-slate-700 mb-3">改装の有無と平均価格（マンション）</h3>
-    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white mb-8 max-w-lg">
+    <div class="overflow-x-auto border-t border-slate-200 mb-8 max-w-lg">
       <table class="w-full text-sm">
         <thead class="bg-slate-50 text-slate-600"><tr>
           <th class="px-3 py-2 text-left">改装</th>
@@ -595,7 +600,7 @@
 
     {% if pi.structure_stats %}
     <h3 class="text-sm font-semibold text-slate-700 mb-3">構造別の平均価格（マンション）</h3>
-    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white mb-8 max-w-lg">
+    <div class="overflow-x-auto border-t border-slate-200 mb-8 max-w-lg">
       <table class="w-full text-sm">
         <thead class="bg-slate-50 text-slate-600"><tr>
           <th class="px-3 py-2 text-left">構造</th>
@@ -619,10 +624,10 @@
       {% if pi.district_hotspots %}
       <div>
         <h3 class="text-sm font-semibold text-slate-700 mb-3">取引が多い地区トップ10</h3>
-        <div class="rounded-lg border border-slate-200 bg-white p-4 mb-3">
+        <div class="border-t border-slate-200 pt-4 mb-3">
           <div class="chart-card chart-card--compact"><canvas id="chart-insight-district"></canvas></div>
         </div>
-        <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <div class="overflow-x-auto border-t border-slate-200">
           <table class="w-full text-sm">
             <thead class="bg-slate-50 text-slate-600"><tr>
               <th class="px-3 py-2 text-left">地区</th>
@@ -650,7 +655,7 @@
       {% if pi.city_planning_stats %}
       <div>
         <h3 class="text-sm font-semibold text-slate-700 mb-3">用途地域別の平均㎡単価</h3>
-        <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <div class="overflow-x-auto border-t border-slate-200">
           <table class="w-full text-sm">
             <thead class="bg-slate-50 text-slate-600"><tr>
               <th class="px-3 py-2 text-left">用途地域</th>
@@ -672,7 +677,7 @@
 
     {% if pi.region_stats %}
     <h3 class="text-sm font-semibold text-slate-700 mb-3">土地：地域区分（住宅地・商業地等）別</h3>
-    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white mb-4 max-w-2xl">
+    <div class="overflow-x-auto border-t border-slate-200 mb-4 max-w-2xl">
       <table class="w-full text-sm">
         <thead class="bg-slate-50 text-slate-600"><tr>
           <th class="px-3 py-2 text-left">区分</th>
@@ -692,7 +697,7 @@
 
     {% if detail.related_municipalities %}
     <h3 class="text-sm font-semibold text-slate-700 mb-3">同じ都道府県内の取引が多いエリア</h3>
-    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white mb-4">
+    <div class="overflow-x-auto border-t border-slate-200 mb-4">
       <table class="w-full text-sm">
         <thead class="bg-slate-50 text-slate-600"><tr>
           <th class="px-3 py-2 text-left">市区町村</th>
@@ -740,7 +745,7 @@
       </select>
       <span id="tx-filter-count" class="text-xs text-slate-500"></span>
     </div>
-    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+    <div class="overflow-x-auto border-t border-slate-200">
       <table class="w-full text-sm min-w-[800px]" id="tx-table">
         <thead class="bg-slate-50 text-slate-600">
           <tr>
@@ -784,7 +789,7 @@
   {# Tab: Land prices #}
   {% if detail.land_prices and detail.land_prices.point_count > 0 %}
   <div role="tabpanel" data-tab-panel="land" class="hidden">
-    <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+    <div class="stat-strip stat-strip--5 mb-10">
       {{ stat_card('地点数', format_count(detail.land_prices.point_count)) }}
       {{ stat_card('平均地価', format_yen_per_sqm(detail.land_prices.avg_unit_price)) }}
       {{ stat_card('最高地価', format_yen_per_sqm(detail.land_prices.max_unit_price)) }}
@@ -794,10 +799,10 @@
 
     {% if detail.land_price_yearly %}
     <h3 class="font-bold mb-3">地価の年次推移</h3>
-    <div class="rounded-lg border border-slate-200 bg-white p-5 mb-6">
+    <div class="border-t border-slate-200 pt-4 mb-6">
       <div class="chart-card"><canvas id="chart-land-yearly"></canvas></div>
     </div>
-    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white mb-8">
+    <div class="overflow-x-auto border-t border-slate-200 mb-8">
       <table class="w-full text-sm">
         <thead class="bg-slate-50 text-slate-600">
           <tr>
@@ -829,7 +834,7 @@
     <div id="land-map" class="rounded-lg border border-slate-200 overflow-hidden mb-8" style="height:360px"></div>
 
     <h3 class="font-bold mb-3">地点一覧（上位50件）</h3>
-    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+    <div class="overflow-x-auto border-t border-slate-200">
       <table class="w-full text-sm">
         <thead class="bg-slate-50 text-slate-600">
           <tr>
@@ -851,7 +856,7 @@
     <div class="flex items-center justify-between gap-4 mb-2">
       <h2 class="text-lg font-bold">相場判断の参考ニュース</h2>
       <a href="/news/area/{{ detail.prefecture_slug }}/{{ detail.slug }}"
-         class="text-sm text-brand-700 font-medium hover:underline shrink-0">一覧を見る →</a>
+         class="text-sm text-brand-700 underline underline-offset-2 hover:no-underline shrink-0">ニュース一覧へ</a>
     </div>
     <p class="text-sm text-slate-500 mb-6">地価・取引・住宅市場など、{{ detail.name_ja }}の相場検討に役立つ関連記事です。</p>
     {% if regional_news and regional_news['items'] %}
@@ -871,7 +876,7 @@
   <div role="tabpanel" data-tab-panel="stations" class="hidden">
     <h2 class="text-lg font-bold mb-4">{{ detail.prefecture_name }}{{ detail.name_ja }}周辺の鉄道駅</h2>
     <p class="text-sm text-slate-500 mb-4">地価公示の最寄駅情報と位置データから推定した周辺駅です。</p>
-    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+    <div class="overflow-x-auto border-t border-slate-200">
       <table class="w-full text-sm">
         <thead class="bg-slate-50 text-slate-600">
           <tr>
@@ -905,14 +910,14 @@
   {% if faq %}
   <section class="mt-12" aria-labelledby="faq-heading">
     <h2 id="faq-heading" class="text-lg font-bold mb-4">{{ detail.prefecture_name }}{{ detail.name_ja }}の不動産相場に関するよくある質問</h2>
-    <div class="space-y-3">
+    <div class="border-t border-slate-200">
       {% for question, answer in faq %}
-      <details class="group rounded-lg border border-slate-200 bg-white">
-        <summary class="flex cursor-pointer items-center justify-between gap-3 px-5 py-4 font-medium text-ink-900">
+      <details class="group border-b border-slate-200">
+        <summary class="flex cursor-pointer items-center justify-between gap-3 py-4 font-medium text-ink-900">
           <span>{{ question }}</span>
           <svg class="w-4 h-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
         </summary>
-        <div class="px-5 pb-4 text-sm leading-relaxed text-slate-700">{{ answer }}</div>
+        <div class="pb-4 text-sm leading-relaxed text-slate-700">{{ answer }}</div>
       </details>
       {% endfor %}
     </div>
@@ -927,8 +932,8 @@
 {# Sidebar #}
 <aside class="hidden lg:block mt-8 lg:mt-0 no-print">
   {% if detail.similar_municipalities %}
-  <div class="rounded-lg border border-slate-200 bg-white p-5 sticky top-32">
-    <h2 class="font-bold text-sm text-slate-600 mb-3">価格帯が近いエリア</h2>
+  <div class="side-block sticky top-32">
+    <h2 class="font-bold text-sm text-ink-900 mb-3">価格帯が近いエリア</h2>
     <div class="space-y-2">
       {% for m in detail.similar_municipalities[:5] %}
       <a href="/price/{{ detail.prefecture_slug }}/{{ m.slug }}" class="block text-sm hover:text-brand-700">
@@ -939,27 +944,27 @@
     </div>
   </div>
   {% elif detail.related_municipalities %}
-  <div class="rounded-lg border border-slate-200 bg-white p-5 sticky top-32">
-    <h2 class="font-bold text-sm text-slate-600 mb-3">同じ都道府県の人気エリア</h2>
+  <div class="side-block sticky top-32">
+    <h2 class="font-bold text-sm text-ink-900 mb-3">同じ都道府県の人気エリア</h2>
     <div class="space-y-2">
       {% for m in detail.related_municipalities %}
       <a href="/price/{{ detail.prefecture_slug }}/{{ m.slug }}"
-         class="flex items-center justify-between rounded-lg px-3 py-2 hover:bg-brand-50 transition text-sm group">
+         class="flex items-center justify-between py-1.5 text-sm group">
         <span class="font-medium group-hover:text-brand-700">{{ m.name_ja }}</span>
         <span class="text-xs text-slate-500 tabular-nums">{{ format_count(m.total_transactions) }}件</span>
       </a>
       {% endfor %}
     </div>
-    <a href="/price/{{ detail.prefecture_slug }}" class="block mt-4 text-xs text-brand-700 font-medium hover:underline">
-      {{ detail.prefecture_name }}の一覧 →
+    <a href="/price/{{ detail.prefecture_slug }}" class="block mt-4 text-sm text-brand-700 underline underline-offset-2 hover:no-underline">
+      {{ detail.prefecture_name }}の市区町村一覧
     </a>
   </div>
   {% endif %}
 
   {% if regional_news and regional_news['items'] %}
-  <div class="rounded-lg border border-slate-200 bg-white p-5 mt-6 sticky top-32">
+  <div class="side-block mt-8 sticky top-32">
     <div class="flex items-center justify-between gap-2 mb-3">
-      <h2 class="font-bold text-sm text-slate-600">相場判断の参考ニュース</h2>
+      <h2 class="font-bold text-sm text-ink-900">相場判断の参考ニュース</h2>
       <a href="/news/area/{{ detail.prefecture_slug }}/{{ detail.slug }}" class="text-xs text-brand-700 hover:underline">一覧</a>
     </div>
     <div class="space-y-3">
@@ -970,7 +975,7 @@
       </a>
       {% endfor %}
     </div>
-    <a href="#news" class="block mt-3 text-xs text-brand-700 hover:underline">ページ内の地域ニュースへ →</a>
+    <a href="#news" class="block mt-3 text-sm text-brand-700 underline underline-offset-2 hover:no-underline">このページのニュース欄へ</a>
   </div>
   {% endif %}
 </aside>
