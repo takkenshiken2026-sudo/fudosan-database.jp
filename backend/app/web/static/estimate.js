@@ -289,7 +289,7 @@
         "</span>" +
         '<span class="tabular-nums text-slate-700">' +
         (t.u ? unitYen(t.u) : "—") +
-        ' <span class="text-slate-400">(' +
+        ' <span class="text-slate-500">(' +
         t.n.toLocaleString() +
         "件)</span></span>";
       container.appendChild(row);
@@ -649,7 +649,7 @@
       b.className =
         "px-4 py-2 rounded-full text-sm font-medium transition border " +
         (on
-          ? "bg-brand-600 text-white border-brand-600"
+          ? "bg-brand-700 text-white border-brand-600"
           : "bg-white text-slate-600 border-slate-300 hover:bg-slate-50");
     });
     $("area-label").textContent = AREA_LABEL[k];

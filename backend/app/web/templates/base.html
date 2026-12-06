@@ -54,18 +54,18 @@
   {% block head %}{% endblock %}
 </head>
 <body class="font-sans bg-slate-50 text-ink-900 min-h-screen flex flex-col has-mobile-nav">
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm" role="banner">
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-50" role="banner">
     <div class="max-w-6xl mx-auto px-4 py-3">
       <div class="flex items-center justify-between gap-3">
         <a href="/" class="flex items-center gap-2 font-bold text-lg text-brand-700 hover:text-brand-600 shrink-0" aria-label="不動産相場ナビ トップ">
-          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white text-sm font-bold" aria-hidden="true">相</span>
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-brand-700 text-white text-sm font-bold" aria-hidden="true">相</span>
           <span class="text-base sm:text-lg whitespace-nowrap">不動産相場ナビ</span>
         </a>
 
         <form action="/search" method="get" class="flex-1 max-w-md mx-2 relative" id="global-search-wrap" role="search">
           <div class="relative">
             <label for="global-search" class="sr-only">市区町村を検索</label>
-            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
             <input type="search" id="global-search" name="q" placeholder="市区町村・駅名で検索"
                    autocomplete="off"
                    class="w-full rounded-full border border-slate-200 bg-slate-50 pl-10 pr-4 py-2 text-sm focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100 transition">
@@ -79,7 +79,7 @@
           <a href="/news" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">ニュース</a>
           <a href="/compare" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">比較</a>
           <a href="/report/new" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">レポート</a>
-          <a href="/for-agents" class="ml-1 rounded-full bg-brand-600 px-4 py-2 text-white font-medium hover:bg-brand-700 transition">仲介店向け</a>
+          <a href="/for-agents" class="ml-1 rounded-full bg-brand-700 px-4 py-2 text-white font-medium hover:bg-brand-800 transition">仲介店向け</a>
         </nav>
 
         <button id="mobile-menu-btn" class="lg:hidden p-2 rounded-lg hover:bg-slate-100" aria-label="メニューを開く" aria-expanded="false">
@@ -93,7 +93,7 @@
         <a href="/news" class="px-3 py-1.5 rounded-lg text-sm text-slate-600 bg-slate-100">ニュース</a>
         <a href="/compare" class="px-3 py-1.5 rounded-lg text-sm text-slate-600 bg-slate-100">エリア比較</a>
         <a href="/report/new" class="px-3 py-1.5 rounded-lg text-sm text-slate-600 bg-slate-100">レポート作成</a>
-        <a href="/for-agents" class="px-3 py-1.5 rounded-lg text-sm text-white bg-brand-600">仲介店向け</a>
+        <a href="/for-agents" class="px-3 py-1.5 rounded-lg text-sm text-white bg-brand-700">仲介店向け</a>
       </nav>
     </div>
   </header>
@@ -146,7 +146,7 @@
         </ul>
       </nav>
       {% endif %}
-      <p class="text-slate-500 text-xs border-t border-slate-700 pt-6">© 不動産相場ナビ — 掲載情報は国土交通省の公開データに基づく参考値です。売買の判断は専門家にご相談ください。</p>
+      <p class="text-slate-400 text-xs border-t border-slate-700 pt-6">© 不動産相場ナビ — 掲載情報は国土交通省の公開データに基づく参考値です。売買の判断は専門家にご相談ください。</p>
     </div>
   </footer>
 

@@ -9,7 +9,7 @@
     <h1 class="text-2xl md:text-3xl font-bold">不動産・地価ニュース</h1>
     <p class="mt-2 text-slate-600">Googleニュースから地価・不動産関連の記事をカテゴリ別に収集しています。</p>
     {% if feed.fetched_at %}
-    <p class="mt-1 text-xs text-slate-400">最終更新: {{ format_news_datetime(feed.fetched_at) }}</p>
+    <p class="mt-1 text-xs text-slate-500">最終更新: {{ format_news_datetime(feed.fetched_at) }}</p>
     {% endif %}
   </div>
 </section>
@@ -29,7 +29,7 @@
   </nav>
 
   {% if feed.error %}
-  <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 mb-6">
+  <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 mb-6">
     {{ feed.error }}
   </div>
   {% endif %}
@@ -73,7 +73,7 @@
           </h2>
           <p class="text-sm text-slate-500 mt-1">{{ cat.description }}</p>
         </div>
-        <a href="/news?category={{ cat.id }}" class="text-sm text-brand-600 font-medium hover:underline shrink-0">
+        <a href="/news?category={{ cat.id }}" class="text-sm text-brand-700 font-medium hover:underline shrink-0">
           すべて見る →
         </a>
       </div>
@@ -105,7 +105,7 @@
   </section>
   {% endif %}
 
-  <p class="text-xs text-slate-400 mt-10 border-t border-slate-200 pt-6">
+  <p class="text-xs text-slate-500 mt-10 border-t border-slate-200 pt-6">
     記事は Google ニュースのRSSを通じて提供されています。各記事の著作権は配信元メディアに帰属します。
   </p>
 </section>

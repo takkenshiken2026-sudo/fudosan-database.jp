@@ -70,7 +70,7 @@
       if (l == null && r == null) return "";
       const g = row.group !== lastGroup ? row.group : "";
       lastGroup = row.group;
-      const cell = (v) => (v == null ? '<span class="text-slate-400">—</span>' : row.html ? v : esc(v));
+      const cell = (v) => (v == null ? '<span class="text-slate-500">—</span>' : row.html ? v : esc(v));
       return `<tr class="${g ? "border-t border-slate-200" : ""}">
         <th scope="row" class="px-3 py-2.5 text-left font-normal text-slate-600 align-top">
           ${g ? `<span class="block text-xs font-bold text-slate-500">${esc(g)}</span>` : ""}${esc(row.label)}
@@ -83,7 +83,7 @@
     root.innerHTML = `
       <h2 class="text-xl font-bold mb-1">${esc(nameL)} と ${esc(nameR)} の相場比較</h2>
       <p class="text-xs text-slate-500 mb-4">${period ? `集計期間: ${esc(period)}（国土交通省 不動産情報ライブラリの取引価格）。` : ""}中央値は外れ値の影響を受けにくい「真ん中の値」です。件数が少ない項目は「—」と表示します。</p>
-      <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm mb-8">
+      <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white mb-8">
         <table class="w-full text-sm">
           <thead class="bg-slate-50 text-slate-600">
             <tr>
@@ -96,8 +96,8 @@
         </table>
       </div>
       <div class="grid md:grid-cols-2 gap-6 mb-8">
-        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><div class="chart-card chart-card--tall"><canvas id="chart-compare-yearly"></canvas></div></div>
-        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><div class="chart-card chart-card--tall"><canvas id="chart-compare-land-yearly"></canvas></div></div>
+        <div class="rounded-lg border border-slate-200 bg-white p-5"><div class="chart-card chart-card--tall"><canvas id="chart-compare-yearly"></canvas></div></div>
+        <div class="rounded-lg border border-slate-200 bg-white p-5"><div class="chart-card chart-card--tall"><canvas id="chart-compare-land-yearly"></canvas></div></div>
       </div>
       <div class="grid sm:grid-cols-2 gap-3">
         <a href="/price/${esc(L.prefecture_slug)}/${esc(L.slug)}" class="compare-teaser"><span class="font-medium">${esc(nameL)}の相場を詳しく見る</span></a>

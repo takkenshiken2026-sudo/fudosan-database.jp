@@ -91,7 +91,7 @@ table td {
 
 .search-suggest-heading {
   padding: 10px 16px 6px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: #64748b;
@@ -101,8 +101,8 @@ table td {
 
 /* Tab navigation */
 .tab-active {
-  color: #0284c7;
-  border-bottom: 2px solid #0284c7;
+  color: #0369a1;
+  border-bottom: 2px solid #0369a1;
   font-weight: 600;
 }
 
@@ -283,7 +283,7 @@ form[role="search"] button[type="submit"] {
 .rank-1 { background: #fef3c7; color: #b45309; }
 .rank-2 { background: #f1f5f9; color: #475569; }
 .rank-3 { background: #ffedd5; color: #c2410c; }
-.rank-n { background: #f8fafc; color: #94a3b8; }
+.rank-n { background: #f8fafc; color: #64748b; }
 
 /* Report preview print */
 @media print {
@@ -442,12 +442,11 @@ form[role="search"] button[type="submit"] {
 
 /* Feature card hover */
 .feature-card {
-  transition: transform 0.2s, box-shadow 0.2s;
+  transition: border-color 0.15s;
 }
 
 .feature-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(2, 132, 199, 0.12);
+  border-color: #7dd3fc;
 }
 
 /* Compact prefecture link grid on home */
@@ -500,7 +499,7 @@ form[role="search"] button[type="submit"] {
 }
 
 .pref-link:hover .pref-link__name {
-  color: #0284c7;
+  color: #0369a1;
 }
 
 .pref-link__meta {
@@ -613,17 +612,14 @@ form[role="search"] button[type="submit"] {
   align-items: center;
   gap: 12px;
   padding: 16px 18px;
-  border-radius: 14px;
+  border-radius: 8px;
   background: #fff;
   border: 1px solid #e2e8f0;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
-  transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+  transition: border-color 0.15s;
 }
 
 .home-action-card:hover {
-  transform: translateY(-2px);
   border-color: #38bdf8;
-  box-shadow: 0 8px 20px rgba(2, 132, 199, 0.12);
 }
 
 .compare-teaser {
@@ -636,13 +632,12 @@ form[role="search"] button[type="submit"] {
   border: 1px solid #e2e8f0;
   background: #f8fafc;
   font-size: 14px;
-  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s, background 0.15s;
 }
 
 .compare-teaser:hover {
   border-color: #38bdf8;
   background: #f0f9ff;
-  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.1);
 }
 
 .compare-teaser--cta {
@@ -655,7 +650,7 @@ form[role="search"] button[type="submit"] {
   display: inline-block;
   padding: 2px 10px;
   border-radius: 9999px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -684,12 +679,12 @@ form[role="search"] button[type="submit"] {
 
 .news-cat-pill:hover {
   border-color: #38bdf8;
-  color: #0284c7;
+  color: #0369a1;
 }
 
 .news-cat-pill--active {
-  background: #0284c7;
-  border-color: #0284c7;
+  background: #0369a1;
+  border-color: #0369a1;
   color: #fff;
 }
 
@@ -735,13 +730,13 @@ form[role="search"] button[type="submit"] {
   gap: 2px;
   flex: 1;
   padding: 8px 4px;
-  font-size: 10px;
-  color: #64748b;
+  font-size: 11px;
+  color: #475569;
   transition: color 0.15s;
 }
 
 .mobile-nav-item.mobile-nav-active {
-  color: #0284c7;
+  color: #0369a1;
   font-weight: 600;
 }
 
@@ -806,3 +801,21 @@ form[role="search"] button[type="submit"] {
   }
   .pref-picker__list a.is-empty { opacity: 0.6; }
 }
+
+/* ------------------------------------------------------------------
+   旧ビルド（Tailwind CDN）のページ向けの上書き。
+   新しいテンプレートでは同じ変更をクラス側で済ませている。再ビルド後は不要。
+   - 箱の影をなくす / 角丸を一段小さく
+   - 薄い文字（slate-400, brand-600）を基準（4.5:1）を満たす濃さに
+   ------------------------------------------------------------------ */
+html .shadow-sm, html .shadow, html .shadow-md, html .hover\:shadow-md:hover { box-shadow: none; }
+html .rounded-xl { border-radius: 0.5rem; }
+html .rounded-2xl { border-radius: 0.75rem; }
+html main .text-slate-400 { color: #64748b; }
+html .text-brand-600 { color: #0369a1; }
+html .bg-brand-600 { background-color: #0369a1; }
+html .hover\:bg-brand-700:hover { background-color: #075985; }
+html footer .text-slate-500 { color: #94a3b8; }
+
+/* 描画前（画面に入るまで遅延描画）のグラフは既定の幅300pxのままなので、枠からはみ出さないようにする */
+.chart-card canvas { max-width: 100%; }

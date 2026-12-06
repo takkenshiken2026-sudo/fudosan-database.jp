@@ -29,7 +29,7 @@
       list.innerHTML = items
         .map(
           (item) => `
-        <a href="${item.url}" class="rounded-xl border border-slate-200 bg-white px-4 py-3 hover:border-brand-400 hover:bg-brand-50/50 transition group">
+        <a href="${item.url}" class="rounded-lg border border-slate-200 bg-white px-4 py-3 hover:border-brand-400 hover:bg-brand-50/50 transition group">
           <span class="font-medium text-ink-900 group-hover:text-brand-700 text-sm">${item.name}</span>
         </a>`
         )
@@ -291,7 +291,7 @@
           }
           lastType = item.type;
           const count = item.count > 0
-            ? `<span class="text-xs text-slate-400 ml-auto tabular-nums">取引${Number(item.count).toLocaleString()}件</span>`
+            ? `<span class="text-xs text-slate-500 ml-auto tabular-nums">取引${Number(item.count).toLocaleString()}件</span>`
             : "";
           return `${head}
         <a href="${esc(item.href)}" class="search-result-item" role="option" data-index="${i}">
@@ -418,7 +418,7 @@
               .map((it) => `
               <li><a href="${esc(it.href)}" class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 hover:border-brand-400 hover:bg-brand-50/50 transition">
                 <span><span class="font-medium">${esc(it.title)}</span><span class="text-xs text-slate-500 ml-2">${esc(it.sub)}</span></span>
-                ${it.count > 0 ? `<span class="text-xs text-slate-400 tabular-nums">取引${Number(it.count).toLocaleString()}件</span>` : ""}
+                ${it.count > 0 ? `<span class="text-xs text-slate-500 tabular-nums">取引${Number(it.count).toLocaleString()}件</span>` : ""}
               </a></li>`)
               .join("")}</ol>`)
             .join("");
@@ -913,7 +913,7 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className =
-        "w-full px-4 py-3 text-sm font-medium text-brand-600 hover:bg-brand-50/50 transition flex items-center justify-center gap-1.5 border-t border-slate-100";
+        "w-full px-4 py-3 text-sm font-medium text-brand-700 hover:bg-brand-50/50 transition flex items-center justify-center gap-1.5 border-t border-slate-100";
       btn.setAttribute("aria-expanded", "false");
       btn.innerHTML =
         '<span>' +

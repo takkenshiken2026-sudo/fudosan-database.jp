@@ -18,14 +18,14 @@
 
 <section class="max-w-4xl mx-auto px-4 py-10">
   {% if dataset.area_count == 0 %}
-  <div class="rounded-xl border border-amber-200 bg-amber-50 p-6 text-amber-800">
+  <div class="rounded-lg border border-amber-200 bg-amber-50 p-6 text-amber-800">
     現在、査定に利用できる取引データを準備中です。しばらくお待ちください。
   </div>
   {% else %}
 
   <div class="grid lg:grid-cols-5 gap-6">
     <!-- 入力フォーム -->
-    <div class="lg:col-span-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <div class="lg:col-span-3 rounded-xl border border-slate-200 bg-white p-6">
       <h2 class="text-lg font-bold mb-4">査定条件を入力</h2>
 
       <!-- 物件種別 -->
@@ -77,7 +77,7 @@
       </div>
 
       <button id="calc-btn" type="button"
-              class="w-full rounded-lg bg-brand-600 px-6 py-3 text-white font-medium hover:bg-brand-700 transition disabled:bg-slate-300 disabled:cursor-not-allowed">
+              class="w-full rounded-lg bg-brand-700 px-6 py-3 text-white font-medium hover:bg-brand-800 transition disabled:bg-slate-300 disabled:cursor-not-allowed">
         査定額を計算する
       </button>
       <p id="form-error" class="mt-3 text-sm text-rose-600 hidden"></p>
@@ -85,10 +85,10 @@
 
     <!-- 結果 -->
     <div class="lg:col-span-2">
-      <div id="result-empty" class="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-slate-500 text-sm h-full flex items-center justify-center">
+      <div id="result-empty" class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-slate-500 text-sm h-full flex items-center justify-center">
         条件を入力して「査定額を計算する」を押してください。
       </div>
-      <div id="result-card" class="hidden rounded-2xl border border-brand-200 bg-white p-6 shadow-sm">
+      <div id="result-card" class="hidden rounded-xl border border-brand-200 bg-white p-6">
         <p class="text-sm text-slate-500 mb-1"><span id="result-area-name"></span>の想定<span id="result-mode-label">価格</span></p>
         <p class="text-3xl font-bold text-brand-700 mb-1" id="result-price">—</p>
         <p class="text-sm text-slate-600 mb-4">想定レンジ：<span id="result-range" class="font-medium">—</span></p>
@@ -106,7 +106,7 @@
             <dd class="font-medium text-right" id="result-samples">—</dd>
           </div>
         </dl>
-        <a id="result-link" href="#" class="mt-4 inline-flex items-center gap-1 text-sm text-brand-600 font-medium hover:text-brand-700">
+        <a id="result-link" href="#" class="mt-4 inline-flex items-center gap-1 text-sm text-brand-700 font-medium hover:text-brand-700">
           このエリアの相場詳細を見る
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
         </a>
@@ -115,7 +115,7 @@
   </div>
 
   <!-- 算出方法 -->
-  <div class="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-6">
+  <div class="mt-8 rounded-lg border border-slate-200 bg-slate-50 p-6">
     <h2 class="text-sm font-bold text-slate-700 mb-3">算出方法について</h2>
     <ul class="text-sm text-slate-600 space-y-2 leading-relaxed list-disc pl-5">
       <li><strong>中古マンション</strong>：エリアの平均㎡単価 × 専有面積 × 築年数補正（築25年を基準に、1年あたり約0.9%増減／下限55%・上限125%）。</li>
@@ -123,7 +123,7 @@
       <li><strong>戸建</strong>：土地評価（土地面積 × 宅地㎡単価）＋ 建物評価（建物面積 × 再調達単価20万円/㎡ × 築年数減価。木造想定で築45年に下限10%）。</li>
       <li>㎡単価は直近3年の実際の取引価格を取引件数で加重平均した参考値です。想定レンジは中心値の±15%で表示しています。</li>
     </ul>
-    <p class="text-xs text-slate-400 mt-4">
+    <p class="text-xs text-slate-500 mt-4">
       ※ 本シミュレーションは国土交通省 不動産情報ライブラリの公開データに基づく機械的な概算であり、実際の査定額・成約価格を保証するものではありません。
       個別物件の条件（立地・階数・眺望・リフォーム状況等）は反映されません。売買のご判断は不動産会社等の専門家にご相談ください。
     </p>

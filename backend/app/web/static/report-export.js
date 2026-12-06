@@ -525,7 +525,7 @@
           "<div class='rounded-lg bg-slate-50 p-4'><div class='text-slate-500'>前年比</div><div class='font-bold text-lg'>" + esc(formatPercent(land.yoyChangeAvg)) + "</div></div></div>", accent));
       } else if (sec === "methodology") body.push(section(SECTION_TITLES.methodology, "<p class='text-sm text-slate-600 leading-relaxed'>" + esc(METHODOLOGY_TEXT) + "</p>", accent));
     });
-    body.push("<footer class='text-xs text-slate-400 border-t border-slate-100 pt-6'><p>" + esc(SOURCE_NOTE) + "</p><p class='mt-1'>" + esc(DISCLAIMER) + "</p>" +
+    body.push("<footer class='text-xs text-slate-500 border-t border-slate-100 pt-6'><p>" + esc(SOURCE_NOTE) + "</p><p class='mt-1'>" + esc(DISCLAIMER) + "</p>" +
       (data.statsUpdatedAt ? "<p class='mt-1'>データ更新: " + esc(data.statsUpdatedAt) + "</p>" : "") + "</footer></div>");
     out.push(body.join(""));
     return out.join("");
