@@ -26,9 +26,13 @@
       const items = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
       if (!items.length) return;
       section.classList.remove("hidden");
+      // 新しいテンプレートは <ul class="link-list">（罫線区切りの一覧）、旧ビルドは箱を並べる <div>
+      const asList = list.tagName === "UL";
       list.innerHTML = items
-        .map(
-          (item) => `
+        .map((item) =>
+          asList
+            ? `<li><a href="${item.url}">${item.name}</a></li>`
+            : `
         <a href="${item.url}" class="rounded-lg border border-slate-200 bg-white px-4 py-3 hover:border-brand-400 hover:bg-brand-50/50 transition group">
           <span class="font-medium text-ink-900 group-hover:text-brand-700 text-sm">${item.name}</span>
         </a>`

@@ -280,10 +280,9 @@ form[role="search"] button[type="submit"] {
   font-size: 10px;
 }
 
-.rank-1 { background: #fef3c7; color: #b45309; }
-.rank-2 { background: #f1f5f9; color: #475569; }
-.rank-3 { background: #ffedd5; color: #c2410c; }
-.rank-n { background: #f8fafc; color: #64748b; }
+.rank-badge { justify-content: flex-start; width: auto !important; height: auto !important; background: none; border-radius: 0; font-variant-numeric: tabular-nums; }
+.rank-1, .rank-2, .rank-3 { color: #0f172a; font-weight: 700; }
+.rank-n { color: #64748b; font-weight: 500; }
 
 /* Report preview print */
 @media print {
@@ -304,16 +303,8 @@ form[role="search"] button[type="submit"] {
 
 /* Hero section — CSS fallback (Tailwind CDN が色を生成しない場合も表示) */
 .hero-section {
-  background: linear-gradient(135deg, #075985 0%, #0284c7 45%, #0ea5e9 100%);
+  background: #0c4a6e;
   color: #fff;
-}
-
-.hero-section::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 30% 50%, rgba(255, 255, 255, 0.15), transparent 60%);
-  pointer-events: none;
 }
 
 .hero-layout {
@@ -351,7 +342,7 @@ form[role="search"] button[type="submit"] {
     inset: 0;
     display: flex;
     flex-direction: column;
-    padding: 1rem 1.1rem 0.75rem;
+    padding: 0;
   }
 
   .japan-map-wrap--hero {
@@ -388,20 +379,11 @@ form[role="search"] button[type="submit"] {
 
 .hero-panel {
   width: 100%;
-  padding: 1.25rem;
-  border-radius: 1rem;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(8px);
   text-align: left;
 }
 
 .hero-map-panel {
-  padding: 1rem 1rem 0.75rem;
-  border-radius: 1rem;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(8px);
+  padding: 0;
 }
 
 .hero-news-panel {
@@ -434,7 +416,6 @@ form[role="search"] button[type="submit"] {
 }
 
 @media (min-width: 1024px) {
-  .hero-panel,
   .hero-news-panel {
     padding: 1.5rem;
   }
@@ -453,7 +434,8 @@ form[role="search"] button[type="submit"] {
 .pref-link-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
+  column-gap: 1.5rem;
+  border-top: 1px solid #e2e8f0;
 }
 
 @media (min-width: 640px) {
@@ -476,19 +458,13 @@ form[role="search"] button[type="submit"] {
 
 .pref-link {
   display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.55rem 0.7rem;
-  border-radius: 0.6rem;
-  border: 1px solid #e2e8f0;
-  background: #fff;
-  transition: border-color 0.15s, background 0.15s;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid #e2e8f0;
   min-width: 0;
-}
-
-.pref-link:hover {
-  border-color: #38bdf8;
-  background: #f0f9ff;
 }
 
 .pref-link__name {
@@ -500,10 +476,12 @@ form[role="search"] button[type="submit"] {
 
 .pref-link:hover .pref-link__name {
   color: #0369a1;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .pref-link__meta {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: #64748b;
   line-height: 1.3;
   white-space: nowrap;
@@ -514,17 +492,17 @@ form[role="search"] button[type="submit"] {
 /* Area chips (hero popular areas) */
 .area-chip {
   display: inline-block;
-  padding: 4px 12px;
-  font-size: 12px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  padding: 2px 0;
+  margin-right: 0.9em;
+  font-size: 14px;
   color: #fff;
-  transition: background 0.15s;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.45);
+  text-underline-offset: 3px;
 }
 
 .area-chip:hover {
-  background: rgba(255, 255, 255, 0.25);
+  text-decoration-color: #fff;
 }
 
 /* Japan prefecture map (Geolonia SVG) */
@@ -819,3 +797,68 @@ html footer .text-slate-500 { color: #94a3b8; }
 
 /* 描画前（画面に入るまで遅延描画）のグラフは既定の幅300pxのままなので、枠からはみ出さないようにする */
 .chart-card canvas { max-width: 100%; }
+
+/* ------------------------------------------------------------------
+   箱を使わないレイアウト部品（トップページほか）
+   ------------------------------------------------------------------ */
+/* ヒーローの数字: 箱ではなく縦の区切り線で並べる */
+.hero-stats {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: start;
+  margin: 1.25rem 0 1rem;
+}
+.hero-stats > div { padding: 0 1.25rem; border-left: 1px solid rgba(255, 255, 255, 0.3); min-width: 0; }
+.hero-stats > div:first-child { padding-left: 0; border-left: 0; }
+.hero-stats dt { font-size: 0.75rem; color: #bae6fd; }
+.hero-stats dd { font-size: 1.25rem; font-weight: 700; white-space: nowrap; }
+.hero-stats dd small { font-size: 0.75rem; font-weight: 400; margin-left: 2px; }
+@media (max-width: 639px) {
+  .hero-stats > div { padding: 0 0.75rem; }
+  .hero-stats dd { font-size: 1rem; }
+}
+.hero-popular { font-size: 0.875rem; line-height: 2; }
+.hero-popular > span:first-child { display: block; font-size: 0.75rem; color: #bae6fd; line-height: 1.5; }
+
+/* ランキング表: 外枠なし。見出しの下に濃い罫線、行は細い罫線 */
+.rank-block__title {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: #0f172a;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid #0f172a;
+}
+.rank-block__head { color: #64748b; text-align: left; font-size: 0.75rem; border-bottom: 1px solid #e2e8f0; }
+.rank-block__head th { font-weight: 500; }
+.rank-block__title + .overflow-x-auto table td:first-child,
+.rank-block__title + .overflow-x-auto table th:first-child,
+div:has(> .rank-block__title) + .overflow-x-auto table td:first-child,
+div:has(> .rank-block__title) + .overflow-x-auto table th:first-child { padding-left: 0; }
+.rank-block__title + .overflow-x-auto tbody tr,
+div:has(> .rank-block__title) + .overflow-x-auto tbody tr { border-bottom: 1px solid #f1f5f9; }
+
+/* 罫線区切りのリンク一覧 */
+.link-list { display: grid; column-gap: 2rem; border-top: 1px solid #e2e8f0; }
+.link-list > li { border-bottom: 1px solid #e2e8f0; min-width: 0; }
+.link-list a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0.5rem 0;
+  font-weight: 500;
+  color: #0f172a;
+}
+.link-list a:hover { color: #0369a1; text-decoration: underline; text-underline-offset: 3px; }
+
+/* 仲介店向けレポートの案内（青い宣伝帯の代わり） */
+.report-cta {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem 0;
+  border-top: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+}
+@media (min-width: 768px) {
+  .report-cta { flex-direction: row; align-items: center; justify-content: space-between; }
+}

@@ -170,16 +170,16 @@
 <tbody class="divide-y divide-slate-100">
   {% for item in items %}
   <tr class="hover:bg-brand-50/40 transition cursor-pointer group" data-href="/price/{{ item.prefecture_slug }}/{{ item.slug }}">
-    <td class="px-4 py-3">
-      <span class="rank-badge {{ 'rank-' ~ item.rank if item.rank <= 3 else 'rank-n' }}">{{ item.rank }}</span>
+    <td class="px-3 py-1.5">
+      <span class="rank-badge rank-badge--sm {{ 'rank-' ~ item.rank if item.rank <= 3 else 'rank-n' }}">{{ item.rank }}</span>
     </td>
-    <td class="px-4 py-3">
+    <td class="px-3 py-1.5">
       <a href="/price/{{ item.prefecture_slug }}/{{ item.slug }}" class="font-medium text-ink-900 group-hover:text-brand-700">{{ item.name_ja }}</a>
       <span class="block text-xs text-slate-500 sm:hidden">{{ item.prefecture_name }}</span>
     </td>
-    <td class="px-4 py-3 text-slate-500 hidden sm:table-cell">{{ item.prefecture_name }}</td>
-    <td class="px-4 py-3 text-right tabular-nums text-slate-600 hidden md:table-cell">{{ format_yen_per_sqm(item.avg_unit_price) }}</td>
-    <td class="px-4 py-3 text-right">{{ change_badge(item.yoy_change_avg) }}</td>
+    <td class="px-3 py-1.5 text-slate-500 hidden sm:table-cell">{{ item.prefecture_name }}</td>
+    <td class="px-3 py-1.5 text-right tabular-nums text-slate-600 hidden md:table-cell">{{ format_yen_per_sqm(item.avg_unit_price) }}</td>
+    <td class="px-3 py-1.5 text-right">{{ change_badge(item.yoy_change_avg) }}</td>
   </tr>
   {% endfor %}
   {% if not items %}
@@ -272,17 +272,14 @@
 
 {# CTA banner for B2B #}
 {% macro report_cta(area_name='') %}
-<div class="rounded-xl bg-gradient-to-r from-brand-600 to-brand-700 p-6 md:p-8 text-white">
-  <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-    <div>
-      <p class="text-brand-200 text-xs font-medium uppercase tracking-wide mb-1">仲介店向け</p>
-      <h2 class="text-lg font-bold">{% if area_name %}{{ area_name }}の{% endif %}顧客向けレポートを作成</h2>
-      <p class="mt-1 text-brand-100 text-sm">周辺取引・地価公示をまとめたレポートを PowerPoint / Word で自動生成</p>
-    </div>
-    <a href="/report/new{% if area_name %}?area={{ area_name }}{% endif %}"
-       class="inline-flex shrink-0 items-center justify-center rounded-full bg-white px-6 py-3 text-brand-700 font-semibold hover:bg-brand-50 transition">
-      レポートを作成 →
-    </a>
+<div class="report-cta">
+  <div>
+    <h2 class="text-base font-bold text-ink-900">{% if area_name %}{{ area_name }}の{% endif %}顧客向けレポートを作る<span class="ml-2 text-xs font-normal text-slate-600">仲介店向け</span></h2>
+    <p class="mt-1 text-sm text-slate-600">周辺の取引事例と地価公示を、PowerPoint / Word の資料にまとめて出力できます。</p>
   </div>
+  <a href="/report/new{% if area_name %}?area={{ area_name }}{% endif %}"
+     class="inline-flex shrink-0 items-center justify-center rounded-md border border-brand-700 px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50 transition">
+    レポートを作成
+  </a>
 </div>
 {% endmacro %}

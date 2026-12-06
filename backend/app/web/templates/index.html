@@ -22,40 +22,27 @@
           <form action="/search" method="get" class="relative mb-5" id="hero-search-wrap" role="search">
             <label for="hero-search" class="sr-only">市区町村を検索</label>
             <div class="flex gap-2">
-              <input type="search" id="hero-search" name="q" placeholder="市区町村・町名・駅名で検索（例: 世田谷）"
+              <input type="search" id="hero-search" name="q" placeholder="市区町村・町名・駅名で検索"
                      autocomplete="off"
-                     class="flex-1 rounded-full border-0 bg-white/95 text-ink-900 px-5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-white/50">
-              <button type="submit" class="rounded-full bg-brand-500 px-5 py-3 text-white font-medium hover:bg-brand-400 transition shrink-0">
+                     class="flex-1 min-w-0 rounded-md border-0 bg-white text-ink-900 px-4 py-3 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-white/60">
+              <button type="submit" class="rounded-md bg-ink-900 px-5 py-3 text-white font-medium hover:bg-black transition shrink-0">
                 検索
               </button>
             </div>
             <div id="hero-search-results" class="search-dropdown hidden text-ink-900 text-left"></div>
           </form>
 
-          <div class="grid grid-cols-3 gap-2 sm:gap-3 mb-5">
-            <div class="rounded-lg bg-white/10 backdrop-blur px-2 sm:px-4 py-2.5 sm:py-3 border border-white/20 text-center sm:text-left min-w-0">
-              <div class="text-brand-100 text-xs">累計取引データ</div>
-              <div class="text-sm sm:text-xl font-bold tabular-nums truncate">{{ format_count(highlights.total_transactions) }}<span class="text-[11px] sm:text-sm font-normal ml-0.5">件</span></div>
-            </div>
-            <div class="rounded-lg bg-white/10 backdrop-blur px-2 sm:px-4 py-2.5 sm:py-3 border border-white/20 text-center sm:text-left min-w-0">
-              <div class="text-brand-100 text-xs">市区町村</div>
-              <div class="text-sm sm:text-xl font-bold tabular-nums truncate">{{ format_count(highlights.municipality_count) }}</div>
-            </div>
-            <div class="rounded-lg bg-white/10 backdrop-blur px-2 sm:px-4 py-2.5 sm:py-3 border border-white/20 text-center sm:text-left min-w-0">
-              <div class="text-brand-100 text-xs">データ期間</div>
-              <div class="text-sm sm:text-xl font-bold truncate">2005〜2025</div>
-            </div>
-          </div>
+          <dl class="hero-stats">
+            <div><dt>累計取引データ</dt><dd class="tabular-nums">{{ format_count(highlights.total_transactions) }}<small>件</small></dd></div>
+            <div><dt>市区町村</dt><dd class="tabular-nums">{{ format_count(highlights.municipality_count) }}</dd></div>
+            <div><dt>データ期間</dt><dd class="tabular-nums">2005〜2025<small>年</small></dd></div>
+          </dl>
 
           {% if popular_areas %}
-          <div>
-            <div class="text-brand-100 text-xs mb-2">人気エリア</div>
-            <div class="flex flex-wrap gap-2">
-              {% for pref_slug, muni_slug, name in popular_areas %}
-              <a href="/price/{{ pref_slug }}/{{ muni_slug }}" class="area-chip">{{ name }}</a>
-              {% endfor %}
-            </div>
-          </div>
+          <p class="hero-popular">
+            <span>よく見られているエリア</span>
+            {% for pref_slug, muni_slug, name in popular_areas %}<a href="/price/{{ pref_slug }}/{{ muni_slug }}" class="area-chip">{{ name }}</a>{% endfor %}
+          </p>
           {% endif %}
         </div>
       </div>
@@ -64,7 +51,7 @@
         <div class="hero-map-panel">
           <div class="text-brand-100 text-xs mb-2 text-center lg:text-left">地図から都道府県を選ぶ</div>
           <div class="japan-map-wrap japan-map-wrap--hero" id="japan-map" aria-busy="true"></div>
-          <p class="mt-2 text-center text-xs text-brand-100/80">県をクリックで相場ページへ</p>
+          <p class="mt-2 text-center text-xs text-brand-100">都道府県をクリックすると相場ページへ移動します</p>
         </div>
       </div>
     </div>
@@ -72,41 +59,15 @@
 </section>
 <script type="application/json" id="prefecture-map-data">{{ prefecture_map_data | tojson | safe }}</script>
 
-{# Quick actions #}
-<section class="max-w-6xl mx-auto px-4 -mt-6 relative z-10">
-  <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-    <a href="#market-overview" class="home-action-card">
-      <svg class="w-5 h-5 text-brand-700" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-      <span class="font-semibold text-sm">全国の推移</span>
-    </a>
-    <a href="#rankings" class="home-action-card">
-      <svg class="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
-      <span class="font-semibold text-sm">ランキング</span>
-    </a>
-    <a href="/compare/tokyo/shibuya-ku/vs/tokyo/minato-ku" class="home-action-card">
-      <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
-      <span class="font-semibold text-sm">エリア比較</span>
-    </a>
-    <a href="/report/new" class="home-action-card">
-      <svg class="w-5 h-5 text-violet-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-      <span class="font-semibold text-sm">レポート作成</span>
-    </a>
-  </div>
-</section>
-
 {# 再訪者向け: 最近見たエリア（このブラウザの履歴） #}
-<section class="max-w-6xl mx-auto px-4 pt-10">
-  <div id="recent-views-section" class="hidden">
-    <div class="mb-4">
-      <h2 class="text-xl font-bold text-ink-900">最近見たエリア</h2>
-    </div>
-    <div id="recent-views-list" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
-  </div>
+<section id="recent-views-section" class="hidden max-w-6xl mx-auto px-4 pt-10">
+  <h2 class="text-xl font-bold text-ink-900 mb-3">最近見たエリア</h2>
+  <ul id="recent-views-list" class="link-list sm:grid-cols-2 lg:grid-cols-4"></ul>
 </section>
 
 {# Prefecture grid #}
-<section id="search-area" class="max-w-6xl mx-auto px-4 py-10">
-  {{ section_title('都道府県から探す', '取引データのある都道府県') }}
+<section id="search-area" class="max-w-6xl mx-auto px-4 py-12">
+  {{ section_title('都道府県から探す', '取引データのある都道府県と、その件数') }}
   <div class="pref-link-grid">
     {% for pref in prefectures if pref.total_transactions > 0 %}
     <a href="/price/{{ pref.slug }}" class="pref-link">
@@ -118,17 +79,17 @@
 </section>
 
 {# Prefecture rankings #}
-<section class="bg-slate-100 border-y border-slate-200">
-  <div class="max-w-6xl mx-auto px-4 py-14">
-    {{ section_title('都道府県ランキング', 'クリックで市区町村一覧へ') }}
+<section class="border-t border-slate-200">
+  <div class="max-w-6xl mx-auto px-4 py-12">
+    {{ section_title('都道府県ランキング', '名前を押すと、その都道府県の市区町村一覧を開きます') }}
     <div class="grid lg:grid-cols-2 gap-8">
-      <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <div class="px-4 py-2 border-b border-slate-100 bg-slate-50">
-          <h3 class="text-sm font-semibold text-slate-700">中古マンション価格トップ10</h3>
+      <div class="min-w-0">
+        <div>
+          <h3 class="rank-block__title">中古マンション価格トップ10</h3>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm rank-table--compact">
-            <thead class="bg-white text-slate-500 text-left border-b border-slate-100">
+            <thead class="rank-block__head">
               <tr>
                 <th class="px-3 py-1.5 w-12">順位</th>
                 <th class="px-3 py-1.5">都道府県</th>
@@ -141,13 +102,13 @@
           </table>
         </div>
       </div>
-      <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <div class="px-4 py-2 border-b border-slate-100 bg-slate-50">
-          <h3 class="text-sm font-semibold text-slate-700">中古マンション上昇率トップ10</h3>
+      <div class="min-w-0">
+        <div>
+          <h3 class="rank-block__title">中古マンション上昇率トップ10</h3>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm rank-table--compact">
-            <thead class="bg-white text-slate-500 text-left border-b border-slate-100">
+            <thead class="rank-block__head">
               <tr>
                 <th class="px-3 py-1.5 w-12">順位</th>
                 <th class="px-3 py-1.5">都道府県</th>
@@ -165,23 +126,22 @@
 </section>
 
 {# Municipality rankings #}
-<section id="rankings" class="max-w-6xl mx-auto px-4 py-14">
+<section id="rankings" class="border-t border-slate-200"><div class="max-w-6xl mx-auto px-4 py-12">
   <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
-    {{ section_title('市区町村ランキング', '行をクリックして詳細・グラフを表示') }}
-    <div class="flex gap-2 shrink-0">
-      <a href="/rankings/price" class="text-sm text-brand-700 font-medium hover:underline">価格順 全50件 →</a>
-      <span class="text-slate-300">|</span>
-      <a href="/rankings/price-growth" class="text-sm text-brand-700 font-medium hover:underline">値上がり率 全50件 →</a>
-    </div>
+    {{ section_title('市区町村ランキング', '名前を押すと、その市区町村の相場ページを開きます') }}
+    <p class="text-sm shrink-0">
+      全50件を見る：<a href="/rankings/price" class="text-brand-700 underline underline-offset-2 hover:no-underline">価格順</a>
+      ・<a href="/rankings/price-growth" class="text-brand-700 underline underline-offset-2 hover:no-underline">値上がり率順</a>
+    </p>
   </div>
   <div class="grid lg:grid-cols-2 gap-8">
-    <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
-      <div class="px-4 py-2 border-b border-slate-100 bg-slate-50">
-        <h3 class="text-sm font-semibold text-slate-700">中古マンション価格トップ10</h3>
+    <div class="min-w-0">
+      <div>
+        <h3 class="rank-block__title">中古マンション価格トップ10</h3>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-sm rank-table--compact">
-          <thead class="bg-white text-slate-500 text-left border-b border-slate-100">
+          <thead class="rank-block__head">
             <tr>
               <th class="px-3 py-1.5 w-12">順位</th>
               <th class="px-3 py-1.5">市区町村</th>
@@ -195,13 +155,13 @@
         </table>
       </div>
     </div>
-    <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
-      <div class="px-4 py-2 border-b border-slate-100 bg-slate-50">
-        <h3 class="text-sm font-semibold text-slate-700">中古マンション上昇率トップ10</h3>
+    <div class="min-w-0">
+      <div>
+        <h3 class="rank-block__title">中古マンション上昇率トップ10</h3>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-sm rank-table--compact">
-          <thead class="bg-white text-slate-500 text-left border-b border-slate-100">
+          <thead class="rank-block__head">
             <tr>
               <th class="px-3 py-1.5 w-12">順位</th>
               <th class="px-3 py-1.5">市区町村</th>
@@ -216,52 +176,51 @@
       </div>
     </div>
   </div>
+  </div>
 </section>
 
 {# Land price change rankings (上昇・下落) #}
 {% if highlights.land_price_gainers or highlights.land_price_losers %}
-<section id="land-price-ranking" class="bg-slate-100 border-y border-slate-200">
-  <div class="max-w-6xl mx-auto px-4 py-14">
+<section id="land-price-ranking" class="border-t border-slate-200">
+  <div class="max-w-6xl mx-auto px-4 py-12">
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
       {{ section_title('地価変動率ランキング', ('地価公示 ' ~ highlights.land_price_year ~ '年・市区町村別の前年比（3地点以上）') if highlights.land_price_year else '市区町村別の地価公示 前年比') }}
-      <a href="/rankings" class="text-sm text-brand-700 font-medium hover:underline shrink-0">市区町村ランキングを見る →</a>
+      <a href="/rankings" class="text-sm text-brand-700 underline underline-offset-2 hover:no-underline shrink-0">ランキング一覧へ</a>
     </div>
     <div class="grid lg:grid-cols-2 gap-8">
-      <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <div class="px-4 py-3 border-b border-slate-100 bg-rose-50 flex items-center gap-2">
-          <svg class="w-4 h-4 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
-          <h3 class="text-sm font-semibold text-rose-900">地価 上昇率トップ10</h3>
-        </div>
-        <table class="w-full text-sm">
-          <thead class="bg-white text-slate-500 text-left border-b border-slate-100">
+      <div class="min-w-0">
+        <h3 class="rank-block__title">地価 上昇率トップ10</h3>
+        <div class="overflow-x-auto">
+        <table class="w-full text-sm rank-table--compact">
+          <thead class="rank-block__head">
             <tr>
-              <th class="px-4 py-2 w-12">#</th>
-              <th class="px-4 py-2">市区町村</th>
-              <th class="px-4 py-2 hidden sm:table-cell">都道府県</th>
-              <th class="px-4 py-2 text-right hidden md:table-cell">平均地価</th>
-              <th class="px-4 py-2 text-right">前年比</th>
+              <th class="px-3 py-1.5 w-12">順位</th>
+              <th class="px-3 py-1.5">市区町村</th>
+              <th class="px-3 py-1.5 hidden sm:table-cell">都道府県</th>
+              <th class="px-3 py-1.5 text-right hidden md:table-cell">平均地価</th>
+              <th class="px-3 py-1.5 text-right">前年比</th>
             </tr>
           </thead>
           {{ land_change_rows(highlights.land_price_gainers) }}
         </table>
-      </div>
-      <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <div class="px-4 py-3 border-b border-slate-100 bg-blue-50 flex items-center gap-2">
-          <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"/></svg>
-          <h3 class="text-sm font-semibold text-blue-900">地価 下落率トップ10</h3>
         </div>
-        <table class="w-full text-sm">
-          <thead class="bg-white text-slate-500 text-left border-b border-slate-100">
+      </div>
+      <div class="min-w-0">
+        <h3 class="rank-block__title">地価 下落率トップ10</h3>
+        <div class="overflow-x-auto">
+        <table class="w-full text-sm rank-table--compact">
+          <thead class="rank-block__head">
             <tr>
-              <th class="px-4 py-2 w-12">#</th>
-              <th class="px-4 py-2">市区町村</th>
-              <th class="px-4 py-2 hidden sm:table-cell">都道府県</th>
-              <th class="px-4 py-2 text-right hidden md:table-cell">平均地価</th>
-              <th class="px-4 py-2 text-right">前年比</th>
+              <th class="px-3 py-1.5 w-12">順位</th>
+              <th class="px-3 py-1.5">市区町村</th>
+              <th class="px-3 py-1.5 hidden sm:table-cell">都道府県</th>
+              <th class="px-3 py-1.5 text-right hidden md:table-cell">平均地価</th>
+              <th class="px-3 py-1.5 text-right">前年比</th>
             </tr>
           </thead>
           {{ land_change_rows(highlights.land_price_losers) }}
         </table>
+        </div>
       </div>
     </div>
     <p class="mt-3 text-xs text-slate-500">国土交通省 地価公示データに基づき、各市区町村の調査地点（3地点以上）の前年比変動率を平均した値です。</p>
@@ -271,65 +230,61 @@
 
 {# National charts #}
 {% if chart_data.yearly_stats or chart_data.land_price_yearly %}
-<section id="market-overview" class="max-w-6xl mx-auto px-4 py-14">
+<section id="market-overview" class="border-t border-slate-200"><div class="max-w-6xl mx-auto px-4 py-12">
   <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
     {{ section_title('全国の取引・地価動向', '国土交通省データに基づく年次推移') }}
-    <a href="/market" class="text-sm text-brand-700 font-medium hover:underline shrink-0">年次データ（表）を見る →</a>
+    <a href="/market" class="text-sm text-brand-700 underline underline-offset-2 hover:no-underline shrink-0">年次データを表で見る</a>
   </div>
 
-  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-x-6 gap-y-8">
     {% if chart_data.yearly_stats %}
-    <div class="rounded-lg border border-slate-200 bg-white p-4 transition min-w-0">
+    <div class="min-w-0 border-t border-slate-200 pt-3">
       <div class="chart-card chart-card--compact"><canvas id="chart-home-volume"></canvas></div>
     </div>
-    <div class="rounded-lg border border-slate-200 bg-white p-4 transition min-w-0">
+    <div class="min-w-0 border-t border-slate-200 pt-3">
       <div class="chart-card chart-card--compact"><canvas id="chart-home-price"></canvas></div>
     </div>
     {% endif %}
     {% if chart_data.land_price_yearly %}
-    <div class="rounded-lg border border-slate-200 bg-white p-4 transition min-w-0">
+    <div class="min-w-0 border-t border-slate-200 pt-3">
       <div class="chart-card chart-card--compact"><canvas id="chart-home-land-price"></canvas></div>
     </div>
-    <div class="rounded-lg border border-slate-200 bg-white p-4 transition min-w-0">
+    <div class="min-w-0 border-t border-slate-200 pt-3">
       <div class="chart-card chart-card--compact"><canvas id="chart-home-land-points"></canvas></div>
     </div>
     {% endif %}
+  </div>
   </div>
 </section>
 {% endif %}
 
 {# Compare teasers #}
-<section class="bg-white border-y border-slate-200">
-  <div class="max-w-6xl mx-auto px-4 py-10">
-    {{ section_title('人気の比較', '2エリアの価格・件数を並べて確認') }}
-    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-      {% for a_pref, a_muni, b_pref, b_muni, a_label, b_label in popular_compares %}
-      <a href="/compare/{{ a_pref }}/{{ a_muni }}/vs/{{ b_pref }}/{{ b_muni }}" class="compare-teaser">
-        <span class="font-medium">{{ a_label }}</span><span class="text-slate-500 text-xs">vs</span><span class="font-medium">{{ b_label }}</span>
-      </a>
-      {% endfor %}
-      <a href="/compare" class="compare-teaser compare-teaser--cta">
-        <span class="text-brand-700 font-medium">自分で選んで比較 →</span>
-      </a>
+<section class="border-t border-slate-200">
+  <div class="max-w-6xl mx-auto px-4 py-12">
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
+      {{ section_title('よく見られている比較', '2つのエリアの価格と件数を並べて確認できます') }}
+      <a href="/compare" class="text-sm text-brand-700 underline underline-offset-2 hover:no-underline shrink-0">好きなエリアを選んで比較する</a>
     </div>
+    <ul class="link-list sm:grid-cols-2 lg:grid-cols-3">
+      {% for a_pref, a_muni, b_pref, b_muni, a_label, b_label in popular_compares %}
+      <li><a href="/compare/{{ a_pref }}/{{ a_muni }}/vs/{{ b_pref }}/{{ b_muni }}">{{ a_label }}<span class="text-slate-500 font-normal mx-1.5">と</span>{{ b_label }}</a></li>
+      {% endfor %}
+    </ul>
   </div>
 </section>
 
-<section class="max-w-6xl mx-auto px-4 py-14">
+<section class="max-w-6xl mx-auto px-4 pb-12">
   {{ report_cta() }}
 </section>
 
 {# ニュースは外部流出を避けるためヒーローには置かず、専用ページへ誘導 #}
-<section class="border-t border-slate-200 bg-slate-50">
-  <div class="max-w-6xl mx-auto px-4 py-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+<section class="border-t border-slate-200">
+  <div class="max-w-6xl mx-auto px-4 py-12 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
     <div>
       <h2 class="text-xl font-bold text-ink-900">地価・取引の参考ニュース</h2>
-      <p class="mt-1 text-sm text-slate-500">地価公示・不動産取引・住宅市場など、相場判断の材料になる記事をカテゴリ別に整理しています。</p>
+      <p class="mt-1 text-sm text-slate-600">地価公示・不動産取引・住宅市場など、相場判断の材料になる記事をカテゴリ別に整理しています。</p>
     </div>
-    <a href="/news"
-       class="inline-flex items-center justify-center rounded-full bg-brand-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-800 transition shrink-0">
-      ニュース一覧を見る →
-    </a>
+    <a href="/news" class="text-sm text-brand-700 underline underline-offset-2 hover:no-underline shrink-0">ニュース一覧へ</a>
   </div>
 </section>
 
