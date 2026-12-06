@@ -749,3 +749,60 @@ form[role="search"] button[type="submit"] {
 .sortable-table th[data-sort] {
   user-select: none;
 }
+
+/* トップの地図: スマホ（639px以下）は地図を隠して「地方→都道府県」の選択にする */
+.pref-picker { display: none; }
+@media (max-width: 639px) {
+  .hero-map-panel.has-pref-picker {
+    padding: 1rem;
+  }
+  .hero-map-panel.has-pref-picker > :not(.pref-picker) { display: none; }
+  .pref-picker { display: block; }
+  .pref-picker__label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 0.625rem;
+  }
+  .pref-picker__regions {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.375rem;
+  }
+  .pref-picker__regions button {
+    min-height: 44px;
+    padding: 0.25rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+  }
+  .pref-picker__regions button[aria-expanded="true"] {
+    background: #fff;
+    color: #075985;
+    font-weight: 600;
+  }
+  .pref-picker__list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.375rem;
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.25);
+  }
+  .pref-picker__list[hidden] { display: none; }
+  .pref-picker__list a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    border-radius: 0.5rem;
+    background: #fff;
+    color: #0f172a;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  .pref-picker__list a.is-empty { opacity: 0.6; }
+}

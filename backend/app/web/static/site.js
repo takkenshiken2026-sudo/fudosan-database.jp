@@ -705,6 +705,85 @@
     });
   })();
 
+  // --- トップの地図: スマホでは「地方→都道府県」の選択に置き換える ---
+  // 地図をそのまま縮小すると佐賀・香川などが十数pxになり押せないため。
+  (function setupPrefPicker() {
+    const map = document.getElementById("japan-map");
+    const dataEl = document.getElementById("prefecture-map-data");
+    const panel = map && map.closest(".hero-map-panel");
+    if (!panel || !dataEl || panel.querySelector(".pref-picker")) return;
+    let prefs;
+    try { prefs = JSON.parse(dataEl.textContent); } catch (e) { return; }
+    const REGIONS = [
+      ["北海道", 1, 1], ["東北", 2, 7], ["関東", 8, 14], ["中部", 15, 23], ["近畿", 24, 30],
+      ["中国", 31, 35], ["四国", 36, 39], ["九州・沖縄", 40, 47],
+    ];
+    const picker = document.createElement("div");
+    picker.className = "pref-picker";
+    picker.innerHTML = '<div class="pref-picker__label">地方から都道府県を選ぶ</div>';
+    const tabs = document.createElement("div");
+    tabs.className = "pref-picker__regions";
+    const list = document.createElement("div");
+    list.className = "pref-picker__list";
+    list.id = "pref-picker-list";
+    list.hidden = true;
+    REGIONS.forEach(([name, from, to]) => {
+      const items = prefs.filter((p) => { const c = parseInt(p.code, 10); return c >= from && c <= to; });
+      if (!items.length) return;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = name;
+      btn.setAttribute("aria-expanded", "false");
+      btn.setAttribute("aria-controls", list.id);
+      btn.addEventListener("click", () => {
+        const open = btn.getAttribute("aria-expanded") === "true";
+        tabs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-expanded", "false"));
+        if (open) { list.hidden = true; return; }
+        btn.setAttribute("aria-expanded", "true");
+        list.innerHTML = "";
+        items.forEach((p) => {
+          const a = document.createElement("a");
+          a.href = `/price/${p.slug}/`;
+          a.textContent = p.name_ja;
+          if (!p.total_transactions) a.className = "is-empty";
+          list.appendChild(a);
+        });
+        list.hidden = false;
+      });
+      tabs.appendChild(btn);
+    });
+    picker.appendChild(tabs);
+    picker.appendChild(list);
+    panel.appendChild(picker);
+    panel.classList.add("has-pref-picker");
+  })();
+
+  // --- ランキング表: 行全体クリックは残しつつ、名前を本物のリンクにする ---
+  // 旧ビルドのページは <tr onclick="location.href='…'"> のままなのでここで置き換える。
+  (function setupRowLinks() {
+    document.querySelectorAll("tr[onclick]").forEach((tr) => {
+      const m = /location\.href\s*=\s*'([^']+)'/.exec(tr.getAttribute("onclick") || "");
+      if (!m) return;
+      tr.removeAttribute("onclick");
+      tr.dataset.href = m[1];
+      if (tr.querySelector("a[href]")) return;
+      const nameEl = tr.querySelector("td span.font-medium") || tr.querySelector("td.font-medium");
+      if (!nameEl) return;
+      const a = document.createElement("a");
+      a.href = m[1];
+      a.textContent = nameEl.textContent.trim();
+      if (nameEl.tagName === "SPAN") { a.className = nameEl.className; nameEl.replaceWith(a); }
+      else { nameEl.textContent = ""; nameEl.appendChild(a); }
+    });
+    document.addEventListener("click", (e) => {
+      const tr = e.target.closest && e.target.closest("tr[data-href]");
+      if (!tr || e.target.closest("a,button,input,select,label")) return;
+      if (window.getSelection && String(window.getSelection()).length) return; // 文字を選択中は遷移しない
+      if (e.metaKey || e.ctrlKey) window.open(tr.dataset.href, "_blank");
+      else location.href = tr.dataset.href;
+    });
+  })();
+
   // --- Tab navigation ---
   // 旧ページ（「詳細 ▼」のドロップダウン付き）: メニューが横スクロール枠に切り取られて
   // 開けなかったため、中のタブを取り出して横一列に並べ直す。

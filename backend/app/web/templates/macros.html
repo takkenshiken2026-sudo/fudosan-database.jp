@@ -77,9 +77,9 @@
 {% endmacro %}
 
 {# Section heading #}
-{% macro section_title(title, desc='') %}
+{% macro section_title(title, desc='', level=2) %}
 <div class="mb-6">
-  <h2 class="text-xl font-bold text-ink-900">{{ title }}</h2>
+  <h{{ level }} class="{{ 'text-2xl' if level == 1 else 'text-xl' }} font-bold text-ink-900">{{ title }}</h{{ level }}>
   {% if desc %}<p class="mt-1 text-sm text-slate-500">{{ desc }}</p>{% endif %}
 </div>
 {% endmacro %}
@@ -97,12 +97,12 @@
 {% macro ranking_rows(items, show_pref=true) %}
 <tbody class="divide-y divide-slate-100">
   {% for item in items %}
-  <tr class="hover:bg-brand-50/40 transition cursor-pointer group" onclick="location.href='/price/{{ item.prefecture_slug }}/{{ item.slug }}'">
+  <tr class="hover:bg-brand-50/40 transition cursor-pointer group" data-href="/price/{{ item.prefecture_slug }}/{{ item.slug }}">
     <td class="px-3 py-1.5">
       <span class="rank-badge rank-badge--sm {{ 'rank-' ~ item.rank if item.rank <= 3 else 'rank-n' }}">{{ item.rank }}</span>
     </td>
     <td class="px-3 py-1.5">
-      <span class="font-medium text-ink-900 group-hover:text-brand-700">{{ item.name_ja }}</span>
+      <a href="/price/{{ item.prefecture_slug }}/{{ item.slug }}" class="font-medium text-ink-900 group-hover:text-brand-700">{{ item.name_ja }}</a>
       {% if show_pref %}<span class="block text-xs text-slate-400 sm:hidden">{{ item.prefecture_name }}</span>{% endif %}
     </td>
     {% if show_pref %}
@@ -122,12 +122,12 @@
 {% macro ranking_price_rows(items) %}
 <tbody class="divide-y divide-slate-100">
   {% for item in items %}
-  <tr class="hover:bg-brand-50/40 transition cursor-pointer group" onclick="location.href='/price/{{ item.prefecture_slug }}/{{ item.slug }}'">
+  <tr class="hover:bg-brand-50/40 transition cursor-pointer group" data-href="/price/{{ item.prefecture_slug }}/{{ item.slug }}">
     <td class="px-3 py-1.5">
       <span class="rank-badge rank-badge--sm {{ 'rank-' ~ item.rank if item.rank <= 3 else 'rank-n' }}">{{ item.rank }}</span>
     </td>
     <td class="px-3 py-1.5">
-      <span class="font-medium text-ink-900 group-hover:text-brand-700">{{ item.name_ja }}</span>
+      <a href="/price/{{ item.prefecture_slug }}/{{ item.slug }}" class="font-medium text-ink-900 group-hover:text-brand-700">{{ item.name_ja }}</a>
       <span class="block text-xs text-slate-400 sm:hidden">{{ item.prefecture_name }}</span>
     </td>
     <td class="px-3 py-1.5 text-slate-500 hidden sm:table-cell">{{ item.prefecture_name }}</td>
@@ -145,12 +145,12 @@
 {% macro ranking_yoy_rows(items) %}
 <tbody class="divide-y divide-slate-100">
   {% for item in items %}
-  <tr class="hover:bg-brand-50/40 transition cursor-pointer group" onclick="location.href='/price/{{ item.prefecture_slug }}/{{ item.slug }}'">
+  <tr class="hover:bg-brand-50/40 transition cursor-pointer group" data-href="/price/{{ item.prefecture_slug }}/{{ item.slug }}">
     <td class="px-3 py-1.5">
       <span class="rank-badge rank-badge--sm {{ 'rank-' ~ item.rank if item.rank <= 3 else 'rank-n' }}">{{ item.rank }}</span>
     </td>
     <td class="px-3 py-1.5">
-      <span class="font-medium text-ink-900 group-hover:text-brand-700">{{ item.name_ja }}</span>
+      <a href="/price/{{ item.prefecture_slug }}/{{ item.slug }}" class="font-medium text-ink-900 group-hover:text-brand-700">{{ item.name_ja }}</a>
       <span class="block text-xs text-slate-400 sm:hidden">{{ item.prefecture_name }}</span>
     </td>
     <td class="px-3 py-1.5 text-slate-500 hidden sm:table-cell">{{ item.prefecture_name }}</td>
@@ -169,12 +169,12 @@
 {% macro land_change_rows(items) %}
 <tbody class="divide-y divide-slate-100">
   {% for item in items %}
-  <tr class="hover:bg-brand-50/40 transition cursor-pointer group" onclick="location.href='/price/{{ item.prefecture_slug }}/{{ item.slug }}'">
+  <tr class="hover:bg-brand-50/40 transition cursor-pointer group" data-href="/price/{{ item.prefecture_slug }}/{{ item.slug }}">
     <td class="px-4 py-3">
       <span class="rank-badge {{ 'rank-' ~ item.rank if item.rank <= 3 else 'rank-n' }}">{{ item.rank }}</span>
     </td>
     <td class="px-4 py-3">
-      <span class="font-medium text-ink-900 group-hover:text-brand-700">{{ item.name_ja }}</span>
+      <a href="/price/{{ item.prefecture_slug }}/{{ item.slug }}" class="font-medium text-ink-900 group-hover:text-brand-700">{{ item.name_ja }}</a>
       <span class="block text-xs text-slate-400 sm:hidden">{{ item.prefecture_name }}</span>
     </td>
     <td class="px-4 py-3 text-slate-500 hidden sm:table-cell">{{ item.prefecture_name }}</td>
@@ -192,12 +192,12 @@
 {% macro prefecture_rows(items, rank_start=1) %}
 <tbody class="divide-y divide-slate-100">
   {% for pref in items %}
-  <tr class="hover:bg-brand-50/40 transition cursor-pointer group" onclick="location.href='/price/{{ pref.slug }}'">
+  <tr class="hover:bg-brand-50/40 transition cursor-pointer group" data-href="/price/{{ pref.slug }}">
     <td class="px-3 py-1.5">
       {% set r = rank_start + loop.index0 %}
       <span class="rank-badge rank-badge--sm {{ 'rank-' ~ r if r <= 3 else 'rank-n' }}">{{ r }}</span>
     </td>
-    <td class="px-3 py-1.5 font-medium group-hover:text-brand-700">{{ pref.name_ja }}</td>
+    <td class="px-3 py-1.5 font-medium group-hover:text-brand-700"><a href="/price/{{ pref.slug }}">{{ pref.name_ja }}</a></td>
     <td class="px-3 py-1.5 text-right tabular-nums text-brand-700 font-medium">{{ format_man_yen(pref.median_price) }}</td>
     <td class="px-3 py-1.5 text-right tabular-nums">
       {{ change_badge(pref.yoy_price_change_pct) }}
@@ -212,12 +212,12 @@
 {% macro prefecture_yoy_rows(items, rank_start=1) %}
 <tbody class="divide-y divide-slate-100">
   {% for pref in items %}
-  <tr class="hover:bg-brand-50/40 transition cursor-pointer group" onclick="location.href='/price/{{ pref.slug }}'">
+  <tr class="hover:bg-brand-50/40 transition cursor-pointer group" data-href="/price/{{ pref.slug }}">
     <td class="px-3 py-1.5">
       {% set r = rank_start + loop.index0 %}
       <span class="rank-badge rank-badge--sm {{ 'rank-' ~ r if r <= 3 else 'rank-n' }}">{{ r }}</span>
     </td>
-    <td class="px-3 py-1.5 font-medium group-hover:text-brand-700">{{ pref.name_ja }}</td>
+    <td class="px-3 py-1.5 font-medium group-hover:text-brand-700"><a href="/price/{{ pref.slug }}">{{ pref.name_ja }}</a></td>
     <td class="px-3 py-1.5 text-right tabular-nums text-brand-700">{{ format_man_yen(pref.median_price) }}</td>
     <td class="px-3 py-1.5 text-right tabular-nums font-medium">
       {{ change_badge(pref.yoy_price_change_pct) }}
