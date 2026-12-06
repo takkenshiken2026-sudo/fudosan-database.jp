@@ -46,31 +46,11 @@
 
   <script type="application/ld+json">{{ seo.json_ld | safe }}</script>
 
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            brand: {
-              50: '#f0f9ff',
-              100: '#e0f2fe',
-              400: '#38bdf8',
-              500: '#0ea5e9',
-              600: '#0284c7',
-              700: '#0369a1',
-              800: '#075985',
-              900: '#0c4a6e',
-            },
-            ink: { 700: '#334155', 900: '#0f172a' }
-          },
-          fontFamily: { sans: ['"Noto Sans JP"', 'sans-serif'] }
-        }
-      }
-    }
-  </script>
-  <link rel="stylesheet" href="/static/site.css">
-  <script src="/static/site.js" defer></script>
+  {# 生成済みの CSS（tools/build_css.sh）。以前はブラウザで CSS を組み立てるスクリプトを読んでいた #}
+  {# site.css を先に読む。Tailwind の hidden / md:hidden などが site.css の display 指定より優先されるように（CDN 版と同じ順） #}
+  <link rel="stylesheet" href="{{ static_url('site.css') }}">
+  <link rel="stylesheet" href="{{ static_url('tailwind.css') }}">
+  <script src="{{ static_url('site.js') }}" defer></script>
   {% block head %}{% endblock %}
 </head>
 <body class="font-sans bg-slate-50 text-ink-900 min-h-screen flex flex-col has-mobile-nav">
@@ -79,14 +59,14 @@
       <div class="flex items-center justify-between gap-3">
         <a href="/" class="flex items-center gap-2 font-bold text-lg text-brand-700 hover:text-brand-600 shrink-0" aria-label="不動産相場ナビ トップ">
           <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white text-sm font-bold" aria-hidden="true">相</span>
-          <span class="hidden sm:inline">不動産相場ナビ</span>
+          <span class="text-base sm:text-lg whitespace-nowrap">不動産相場ナビ</span>
         </a>
 
         <form action="/search" method="get" class="flex-1 max-w-md mx-2 relative" id="global-search-wrap" role="search">
           <div class="relative">
             <label for="global-search" class="sr-only">市区町村を検索</label>
             <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-            <input type="search" id="global-search" name="q" placeholder="市区町村を検索（例: 渋谷区）"
+            <input type="search" id="global-search" name="q" placeholder="市区町村・駅名で検索"
                    autocomplete="off"
                    class="w-full rounded-full border border-slate-200 bg-slate-50 pl-10 pr-4 py-2 text-sm focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100 transition">
           </div>
@@ -94,8 +74,8 @@
         </form>
 
         <nav class="hidden md:flex items-center gap-1 text-sm shrink-0" aria-label="メインナビゲーション">
-          <a href="/satei" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">価格査定</a>
           <a href="/rankings" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">ランキング</a>
+          <a href="/estimate" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">相場シミュレーター</a>
           <a href="/news" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">ニュース</a>
           <a href="/compare" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">比較</a>
           <a href="/report/new" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-brand-600 transition">レポート</a>
@@ -108,8 +88,8 @@
       </div>
 
       <nav id="mobile-menu" class="hidden md:hidden pt-3 pb-1 flex flex-wrap gap-2 border-t border-slate-100 mt-3" aria-label="モバイルナビゲーション">
-        <a href="/satei" class="px-3 py-1.5 rounded-lg text-sm text-slate-600 bg-slate-100">価格査定</a>
         <a href="/rankings" class="px-3 py-1.5 rounded-lg text-sm text-slate-600 bg-slate-100">ランキング</a>
+        <a href="/estimate" class="px-3 py-1.5 rounded-lg text-sm text-slate-600 bg-slate-100">シミュレーター</a>
         <a href="/news" class="px-3 py-1.5 rounded-lg text-sm text-slate-600 bg-slate-100">ニュース</a>
         <a href="/compare" class="px-3 py-1.5 rounded-lg text-sm text-slate-600 bg-slate-100">エリア比較</a>
         <a href="/report/new" class="px-3 py-1.5 rounded-lg text-sm text-slate-600 bg-slate-100">レポート作成</a>
@@ -133,7 +113,7 @@
           <p class="font-medium text-white mb-3">機能</p>
           <ul class="space-y-2 text-slate-400">
             <li><a href="/" class="hover:text-white transition">エリア検索</a></li>
-            <li><a href="/satei" class="hover:text-white transition">価格査定シミュレーション</a></li>
+            <li><a href="/estimate" class="hover:text-white transition">相場シミュレーター</a></li>
             <li><a href="/rankings" class="hover:text-white transition">ランキング</a></li>
             <li><a href="/news" class="hover:text-white transition">ニュース</a></li>
             <li><a href="/compare" class="hover:text-white transition">エリア比較</a></li>
@@ -166,7 +146,7 @@
         </ul>
       </nav>
       {% endif %}
-      <p class="text-slate-500 text-xs border-t border-slate-700 pt-6">© reinfolib-report — 参考情報です。取引判断は専門家にご相談ください。</p>
+      <p class="text-slate-500 text-xs border-t border-slate-700 pt-6">© 不動産相場ナビ — 掲載情報は国土交通省の公開データに基づく参考値です。売買の判断は専門家にご相談ください。</p>
     </div>
   </footer>
 

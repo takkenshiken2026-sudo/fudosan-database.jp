@@ -1,96 +1,95 @@
 {% extends "base.html" %}
-{% from "macros.html" import breadcrumb, stat_card, report_cta, news_item %}
+{% from "macros.html" import breadcrumb, stat_card, report_cta, news_item, market_cards, change_badge %}
 {% block description %}{{ detail.prefecture_name }}{{ detail.name_ja }}の不動産取引価格相場。取引件数{{ format_count(detail.total_transactions) }}件。{% endblock %}
 
 {% block head %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<script src="/static/charts.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+<script src="{{ static_url('charts.js') }}" defer></script>
 {% if detail.land_prices and detail.land_prices.point_count > 0 %}
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="/static/land-map.js" defer></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
+<script src="{{ static_url('land-map.js') }}" defer></script>
 {% endif %}
 {% endblock %}
 
 {% block content %}
 <article>
-{# Page header #}
+{# Page header — 見出しの直後に相場の答え（種別ごとの中央値）を置く #}
 <section class="bg-white border-b border-slate-200">
-  <div class="max-w-6xl mx-auto px-4 py-8">
+  <div class="max-w-6xl mx-auto px-4 pt-6 pb-6">
     {{ breadcrumb([('トップ', '/'), (detail.prefecture_name, '/price/' ~ detail.prefecture_slug), (detail.name_ja, '')]) }}
-    <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-      <div>
-        <h1 class="text-2xl md:text-3xl font-bold">{{ detail.prefecture_name }}{{ detail.name_ja }}の不動産相場・土地価格</h1>
-        <p class="mt-2 text-slate-600">取引価格・地価公示・価格推移データ</p>
-        {% if intro_text %}
-        <p class="mt-3 max-w-3xl text-sm leading-relaxed text-slate-700">{{ intro_text }}</p>
-        {% endif %}
-        {% if detail.stats_updated_at %}
-        <p class="mt-1 text-xs text-slate-400">
-          最終更新:
-          <time datetime="{{ detail.stats_updated_at.isoformat() }}">{{ detail.stats_updated_at.strftime('%Y年%m月%d日') }}</time>
-        </p>
-        {% endif %}
-      </div>
-      <div class="flex flex-wrap gap-2 no-print">
-        <button type="button" id="share-btn"
-                class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition"
-                data-share-url="{{ seo.canonical_url }}">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
-          共有
-        </button>
-        <a href="/compare?a={{ detail.prefecture_slug }}/{{ detail.slug }}"
-           class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition">
-          他エリアと比較
-        </a>
-        <a href="/report/{{ detail.prefecture_slug }}/{{ detail.slug }}"
-           class="inline-flex items-center justify-center rounded-full bg-brand-600 px-5 py-2 text-sm text-white font-medium hover:bg-brand-700 transition shadow-sm">
-          レポートを作成 →
-        </a>
-      </div>
-    </div>
-  </div>
-</section>
-
-{# KPI cards #}
-<section class="max-w-6xl mx-auto px-4 py-6">
-  <div class="grid sm:grid-cols-2 lg:grid-cols-{% if detail.yoy_price_change_pct is not none %}5{% else %}4{% endif %} gap-4">
-    {{ stat_card('累計取引件数', format_count(detail.total_transactions)) }}
-    {{ stat_card('平均取引価格', format_man_yen(detail.recent_avg_price)) }}
-    {% if detail.yoy_price_change_pct is not none %}
-    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md transition">
-      <div class="text-sm text-slate-500">前年比（平均価格）</div>
-      <div class="mt-1 text-2xl font-bold tabular-nums {% if detail.yoy_price_change_pct >= 0 %}text-emerald-600{% else %}text-rose-600{% endif %}">
-        {{ "%+.1f"|format(detail.yoy_price_change_pct) }}%
-      </div>
-      <div class="mt-1 text-xs text-slate-400">年次データに基づく</div>
-    </div>
+    <h1 class="text-2xl md:text-3xl font-bold">{{ detail.prefecture_name }}{{ detail.name_ja }}の不動産相場・土地価格</h1>
+    {% if detail.stats_updated_at %}
+    <p class="mt-1 text-xs text-slate-400">
+      最終更新:
+      <time datetime="{{ detail.stats_updated_at.isoformat() }}">{{ detail.stats_updated_at.strftime('%Y年%m月%d日') }}</time>
+      ・累計取引 {{ format_count(detail.total_transactions) }}件
+    </p>
     {% endif %}
-    {{ stat_card('最新データ', quarter_label(detail.latest_year, detail.latest_quarter) if detail.latest_year else '—') }}
-    {% if detail.land_prices and detail.land_prices.point_count > 0 %}
-    {{ stat_card('地価公示（' ~ detail.land_prices.latest_year ~ '年）', format_yen_per_sqm(detail.land_prices.avg_unit_price), format_count(detail.land_prices.point_count) ~ '地点') }}
-    {% else %}
-    {{ stat_card('地価公示', '—', 'データなし') }}
+
+    <div class="mt-5" aria-labelledby="market-heading">
+      <h2 id="market-heading" class="sr-only">{{ detail.name_ja }}の相場</h2>
+      {{ market_cards(detail.type_summary, detail.land_prices) }}
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-center gap-2 no-print">
+      <a href="/estimate?pref={{ detail.prefecture_slug }}&amp;muni={{ detail.slug }}" data-track="estimate_cta" data-area="{{ detail.prefecture_slug }}/{{ detail.slug }}"
+         class="inline-flex items-center rounded-full bg-brand-600 px-5 py-2 text-sm text-white font-medium hover:bg-brand-700 transition shadow-sm">
+        広さ・築年数で相場を試算 →
+      </a>
+      <a href="/compare/?a={{ detail.prefecture_slug }}/{{ detail.slug }}" data-track="compare_cta"
+         class="inline-flex items-center rounded-full border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition">
+        他エリアと比較
+      </a>
+      <a href="/report/{{ detail.prefecture_slug }}/{{ detail.slug }}" data-track="report_cta"
+         class="inline-flex items-center rounded-full border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition">
+        レポートを作成
+      </a>
+      <button type="button" id="share-btn"
+              class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition"
+              data-share-url="{{ seo.canonical_url }}">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+        共有
+      </button>
+    </div>
+
+    {% if intro_text %}
+    <p class="mt-4 max-w-3xl text-sm leading-relaxed text-slate-600">{{ intro_text }}</p>
     {% endif %}
   </div>
 </section>
 
-{# Sticky tab nav #}
-<nav class="subnav-sticky border-b border-slate-200 no-print">
-  <div class="max-w-6xl mx-auto px-4 flex gap-1 overflow-x-auto">
-    <button data-tab="overview" class="tab-active px-4 py-3 text-sm whitespace-nowrap transition">概要・推移</button>
-    <button data-tab="property" class="tab-inactive px-4 py-3 text-sm whitespace-nowrap transition">物件種別</button>
+{# Sticky tab nav — 主要4 + 詳細 #}
+<nav class="subnav-sticky border-b border-slate-200 no-print" aria-label="ページ内セクション">
+  <div class="max-w-6xl mx-auto px-4 flex items-center gap-1 overflow-x-auto">
+    <button type="button" data-tab="overview" class="tab-active px-4 py-3 text-sm whitespace-nowrap transition">概要</button>
+    {% if detail.estat_insights and detail.estat_insights.available %}
+    <button type="button" data-tab="demographics" class="tab-inactive px-4 py-3 text-sm whitespace-nowrap transition">暮らし・人口</button>
+    {% endif %}
     {% if detail.purchase_insights and (detail.purchase_insights.market_summary or detail.purchase_insights.price_bracket_stats or detail.purchase_insights.floor_plan_stats or detail.purchase_insights.age_bucket_stats or detail.purchase_insights.district_hotspots) %}
-    <button data-tab="insights" class="tab-inactive px-4 py-3 text-sm whitespace-nowrap transition">購入の参考</button>
+    <button type="button" data-tab="insights" class="tab-inactive px-4 py-3 text-sm whitespace-nowrap transition">購入の参考</button>
     {% endif %}
-    <button data-tab="transactions" class="tab-inactive px-4 py-3 text-sm whitespace-nowrap transition">取引事例</button>
-    <button data-tab="news" class="tab-inactive px-4 py-3 text-sm whitespace-nowrap transition">地域ニュース</button>
-    {% if stations %}
-    <button data-tab="stations" class="tab-inactive px-4 py-3 text-sm whitespace-nowrap transition">鉄道駅</button>
-    {% endif %}
-    {% if detail.land_prices and detail.land_prices.point_count > 0 %}
-    <button data-tab="land" class="tab-inactive px-4 py-3 text-sm whitespace-nowrap transition">地価公示</button>
-    {% endif %}
+    <button type="button" data-tab="transactions" class="tab-inactive px-4 py-3 text-sm whitespace-nowrap transition">取引事例</button>
+
+    <div class="relative ml-1 shrink-0" id="muni-more-tabs">
+      <button type="button" id="muni-more-tabs-btn"
+              class="tab-inactive px-3 py-3 text-sm whitespace-nowrap transition inline-flex items-center gap-1"
+              aria-expanded="false" aria-haspopup="true" aria-controls="muni-more-tabs-menu">
+        詳細
+        <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+      </button>
+      <div id="muni-more-tabs-menu"
+           class="hidden absolute right-0 top-full mt-1 min-w-[10rem] rounded-xl border border-slate-200 bg-white py-1 shadow-lg z-50">
+        <button type="button" data-tab="property" class="block w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-brand-50 hover:text-brand-700">物件種別</button>
+        {% if detail.land_prices and detail.land_prices.point_count > 0 %}
+        <button type="button" data-tab="land" class="block w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-brand-50 hover:text-brand-700">地価公示</button>
+        {% endif %}
+        {% if stations %}
+        <button type="button" data-tab="stations" class="block w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-brand-50 hover:text-brand-700">鉄道駅</button>
+        {% endif %}
+        <button type="button" data-tab="news" class="block w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-brand-50 hover:text-brand-700">参考ニュース</button>
+      </div>
+    </div>
   </div>
 </nav>
 
@@ -98,11 +97,98 @@
 <div class="lg:grid lg:grid-cols-[1fr_260px] lg:gap-8">
 <div class="min-w-0">
 
-  {# Tab: Overview #}
+  {# Tab: Overview — 判断 → 指標 → 類似 → 根拠グラフ #}
   <div data-tab-panel="overview">
+    {% if detail.purchase_insights %}
+    {% set pi = detail.purchase_insights %}
+    <div class="flex items-end justify-between gap-3 mb-4">
+      <h2 class="text-lg font-bold">購入判断のポイント</h2>
+      <a href="#insights" class="text-sm text-brand-600 hover:underline shrink-0">詳細を見る</a>
+    </div>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
+      {% if pi.floor_plan_stats %}
+      <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="text-xs text-slate-500">最多間取り</div>
+        <div class="mt-1 text-xl font-bold">{{ pi.floor_plan_stats[0].label }}</div>
+        <div class="text-xs text-slate-400 mt-1">{{ format_man_yen(pi.floor_plan_stats[0].trade_price_avg) }}</div>
+      </div>
+      {% endif %}
+      {% if pi.age_bucket_stats %}
+      <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="text-xs text-slate-500">最多築年帯</div>
+        <div class="mt-1 text-xl font-bold">{{ pi.age_bucket_stats[0].label }}</div>
+        <div class="text-xs text-slate-400 mt-1">{{ format_man_yen(pi.age_bucket_stats[0].trade_price_avg) }}</div>
+      </div>
+      {% endif %}
+      {% if pi.city_planning_stats %}
+      <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="text-xs text-slate-500">主な用途地域</div>
+        <div class="mt-1 text-base font-bold leading-snug">{{ pi.city_planning_stats[0].label }}</div>
+        <div class="text-xs text-slate-400 mt-1">{{ format_count(pi.city_planning_stats[0].transaction_count) }}件</div>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if detail.cross_metrics %}
+    <h2 class="text-lg font-bold mb-3">相場 × 暮らし</h2>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
+      {% for m in detail.cross_metrics %}
+      <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="text-xs text-slate-500">{{ m.label }}</div>
+        <div class="mt-1 text-xl font-bold text-brand-700 tabular-nums">
+          {% if m.unit == '%' %}{{ "%.1f"|format(m.value) }}%
+          {% elif m.unit == 'pt差' %}{{ "%+.1f"|format(m.value) }}pt
+          {% else %}{{ "%.1f"|format(m.value) }}{{ m.unit }}{% endif %}
+        </div>
+        {% if m.description %}
+        <p class="mt-1.5 text-xs text-slate-500 leading-snug">{{ m.description }}</p>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if detail.similar_municipalities %}
+    <div class="flex items-end justify-between gap-3 mb-3">
+      <h2 class="text-lg font-bold">価格帯が近いエリア</h2>
+      <a href="/compare/?a={{ detail.prefecture_slug }}/{{ detail.slug }}" class="text-sm text-brand-600 hover:underline shrink-0">比較ツール</a>
+    </div>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-10">
+      {% for m in detail.similar_municipalities %}
+      <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="flex items-start justify-between gap-2">
+          <a href="/price/{{ detail.prefecture_slug }}/{{ m.slug }}" class="font-medium text-ink-900 hover:text-brand-700">{{ m.name_ja }}</a>
+          <div class="text-xs text-slate-400 tabular-nums shrink-0">類似 {{ "%.0f"|format(m.similarity_score) }}</div>
+        </div>
+        <div class="mt-1 text-sm text-brand-700 tabular-nums">マンション中央値 {{ format_man_yen(m.median_price) }}</div>
+        {% if m.similarity_reasons %}
+        <div class="mt-1.5 text-xs text-slate-500">{{ m.similarity_reasons[0] }}</div>
+        {% endif %}
+        <a href="{{ compare_url(detail.prefecture_slug, detail.slug, detail.prefecture_slug, m.slug) }}"
+           class="inline-block mt-2 text-xs font-medium text-brand-600 hover:underline">このエリアと比較 →</a>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if regional_news and regional_news['items'] %}
+    <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <h2 class="text-base font-bold text-ink-900">相場判断の参考ニュース</h2>
+        <p class="mt-1 text-sm text-slate-500">地価・取引・住宅市場など、このエリアの関連記事（{{ regional_news['items'] | length }}件）</p>
+      </div>
+      <div class="flex flex-wrap gap-2 shrink-0">
+        <a href="#news" class="inline-flex items-center rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:border-brand-400 hover:text-brand-700 transition">ページ内で見る</a>
+        <a href="/news/area/{{ detail.prefecture_slug }}/{{ detail.slug }}"
+           class="inline-flex items-center rounded-full bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 transition">一覧へ →</a>
+      </div>
+    </div>
+    {% endif %}
+
     {% if detail.yearly_stats or detail.quarterly_chart %}
     <h2 class="text-lg font-bold mb-4">価格・取引件数の推移</h2>
-    <div class="grid lg:grid-cols-2 gap-6 mb-8">
+    <div class="grid lg:grid-cols-2 gap-6 mb-6">
       {% if detail.yearly_stats %}
       <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div class="chart-card"><canvas id="chart-yearly-count"></canvas></div>
@@ -120,7 +206,7 @@
     {% endif %}
 
     {% if detail.quarterly_stats %}
-    <details class="group">
+    <details class="group mb-8">
       <summary class="cursor-pointer text-sm font-medium text-brand-600 mb-3 list-none">四半期データ（表）を表示</summary>
       <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
         <table class="w-full text-sm">
@@ -148,8 +234,11 @@
     {% endif %}
 
     {% if detail.land_price_yearly %}
-    <h2 class="text-lg font-bold mb-4 mt-10">地価公示の推移</h2>
-    <div class="grid lg:grid-cols-2 gap-6 mb-6">
+    <div class="flex items-end justify-between gap-3 mb-4">
+      <h2 class="text-lg font-bold">地価公示の推移</h2>
+      <a href="#land" class="text-sm text-brand-600 hover:underline shrink-0">マップ・地点一覧</a>
+    </div>
+    <div class="grid lg:grid-cols-2 gap-6 mb-2">
       <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div class="chart-card"><canvas id="chart-muni-land-overview"></canvas></div>
       </div>
@@ -171,7 +260,7 @@
               <td class="px-4 py-3 text-right tabular-nums text-emerald-700">{{ format_yen_per_sqm(y.avg_unit_price) }}</td>
               <td class="px-4 py-3 text-right tabular-nums hidden sm:table-cell">
                 {% if y.yoy_avg_price_pct is not none %}
-                  <span class="{% if y.yoy_avg_price_pct >= 0 %}text-emerald-600{% else %}text-rose-600{% endif %}">{{ "%+.1f"|format(y.yoy_avg_price_pct) }}%</span>
+                  {{ change_badge(y.yoy_avg_price_pct) }}
                 {% else %}—{% endif %}
               </td>
             </tr>
@@ -180,15 +269,110 @@
         </table>
       </div>
     </div>
-    <p class="text-xs text-slate-500 mb-8">
-      <a href="#land" class="text-brand-600 hover:underline">地価公示タブ</a>でマップ・地点一覧も確認できます。
-    </p>
     {% endif %}
   </div>
+
+  {# Tab: Demographics (e-Stat) #}
+  {% if detail.estat_insights and detail.estat_insights.available %}
+  <div data-tab-panel="demographics" class="hidden">
+    <h2 class="text-lg font-bold mb-2">暮らし・人口統計</h2>
+    <p class="text-sm text-slate-500 mb-6">
+      国勢調査・社会・人口統計体系・住宅・土地統計調査に基づく市区町村データです。
+      {% if detail.estat_insights.latest_year %}（主な調査年: {{ detail.estat_insights.latest_year }}年頃）{% endif %}
+    </p>
+
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+      {% for item in detail.estat_insights.highlights %}
+      <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="text-sm text-slate-500">{{ item.label }}</div>
+        <div class="mt-1 text-2xl font-bold text-brand-700 tabular-nums">
+          {% if item.unit == '円' %}
+            {{ "{:,.0f}".format(item.value) }}<span class="text-base font-medium text-slate-600">円</span>
+          {% elif item.unit == '％' %}
+            {{ "%.1f"|format(item.value) }}<span class="text-base font-medium text-slate-600">%</span>
+          {% elif item.unit == '人' or item.unit == '戸' %}
+            {{ format_count(item.value|int) }}<span class="text-base font-medium text-slate-600">{{ item.unit }}</span>
+          {% elif item.unit == 'ｍ2' %}
+            {{ "%.1f"|format(item.value) }}<span class="text-base font-medium text-slate-600">㎡</span>
+          {% else %}
+            {{ "{:,.1f}".format(item.value) }}{% if item.unit %}<span class="text-base font-medium text-slate-600">{{ item.unit }}</span>{% endif %}
+          {% endif %}
+        </div>
+        <div class="mt-1 text-xs text-slate-400">
+          {% if item.year %}{{ item.year }}年 · {% endif %}{{ item.source }}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    {% if detail.estat_insights.population_change_pct is not none %}
+    <p class="text-sm text-slate-600 mb-6">
+      国勢調査ベースの人口変化:
+      {{ change_badge(detail.estat_insights.population_change_pct) }}
+      （{{ detail.estat_insights.population_year }}年時点 {{ format_count(detail.estat_insights.population) }}人）
+    </p>
+    {% endif %}
+
+    <div class="grid lg:grid-cols-2 gap-6 mb-8">
+      {% if detail.estat_insights.population_series | length >= 2 %}
+      <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="chart-card"><canvas id="chart-estat-population"></canvas></div>
+      </div>
+      {% endif %}
+      {% if detail.estat_insights.building_age_chart %}
+      <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="chart-card chart-card--tall"><canvas id="chart-estat-building-age"></canvas></div>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if detail.estat_insights.details %}
+    <h3 class="text-base font-bold mb-3">詳細指標</h3>
+    <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm mb-6">
+      <table class="min-w-full text-sm">
+        <thead class="bg-slate-50 text-slate-600">
+          <tr>
+            <th class="px-4 py-3 text-left">指標</th>
+            <th class="px-4 py-3 text-right">値</th>
+            <th class="px-4 py-3 text-left hidden sm:table-cell">調査年</th>
+            <th class="px-4 py-3 text-left hidden md:table-cell">出典</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for item in detail.estat_insights.details %}
+          <tr>
+            <td class="px-4 py-3">{{ item.label }}</td>
+            <td class="px-4 py-3 text-right tabular-nums font-medium">
+              {% if item.unit == '円' %}{{ "{:,.0f}".format(item.value) }}円
+              {% elif item.unit == '％' %}{{ "%.1f"|format(item.value) }}%
+              {% elif item.unit in ['人', '戸'] %}{{ format_count(item.value|int) }}{{ item.unit }}
+              {% elif item.unit == 'ｍ2' %}{{ "%.1f"|format(item.value) }}㎡
+              {% else %}{{ "{:,.1f}".format(item.value) }}{% if item.unit %}{{ item.unit }}{% endif %}
+              {% endif %}
+            </td>
+            <td class="px-4 py-3 hidden sm:table-cell text-slate-500">{% if item.year %}{{ item.year }}年{% else %}—{% endif %}</td>
+            <td class="px-4 py-3 hidden md:table-cell text-slate-500">{{ item.source }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    <p class="text-xs text-slate-500">
+      出典:
+      {% for source in detail.estat_insights.sources %}{{ source }}{% if not loop.last %} / {% endif %}{% endfor %}
+    </p>
+  </div>
+  {% endif %}
 
   {# Tab: Property #}
   <div data-tab-panel="property" class="hidden">
     {% if detail.property_stats %}
+    {% set display_property_stats = detail.property_stats
+      | selectattr('trade_year', 'equalto', detail.latest_year)
+      | selectattr('trade_quarter', 'equalto', detail.latest_quarter)
+      | list %}
     <div class="grid md:grid-cols-2 gap-6 mb-8">
       <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div class="chart-card"><canvas id="chart-property-mix"></canvas></div>
@@ -209,8 +393,8 @@
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
-          {% set total_prop = detail.property_stats | sum(attribute='transaction_count') %}
-          {% for s in detail.property_stats %}
+          {% set total_prop = display_property_stats | sum(attribute='transaction_count') %}
+          {% for s in display_property_stats %}
           <tr>
             <td class="px-4 py-3 font-medium">{{ s.property_type or '（種別不明）' }}</td>
             <td class="px-4 py-3 text-right tabular-nums">{{ format_count(s.transaction_count) }}</td>
@@ -458,7 +642,13 @@
             </tr></thead>
             <tbody class="divide-y divide-slate-100">
               {% for row in pi.district_hotspots %}
-              <tr><td class="px-3 py-2 font-medium">{{ row.label }}</td>
+              <tr><td class="px-3 py-2 font-medium">
+                {% if row.slug and publish_deep_pages() %}
+                <a href="/price/{{ detail.prefecture_slug }}/{{ detail.slug }}/area/{{ row.slug }}" class="text-brand-700 hover:underline">{{ row.label }}</a>
+                {% else %}
+                {{ row.label }}
+                {% endif %}
+              </td>
                 <td class="px-3 py-2 text-right tabular-nums">{{ format_count(row.transaction_count) }}</td>
                 <td class="px-3 py-2 text-right tabular-nums">{{ format_man_yen(row.trade_price_avg) }}</td></tr>
               {% endfor %}
@@ -518,7 +708,7 @@
         <thead class="bg-slate-50 text-slate-600"><tr>
           <th class="px-3 py-2 text-left">市区町村</th>
           <th class="px-3 py-2 text-right">累計件数</th>
-          <th class="px-3 py-2 text-right">平均価格</th>
+          <th class="px-3 py-2 text-right">マンション中央値</th>
           <th class="px-3 py-2 text-right hidden sm:table-cell"></th>
         </tr></thead>
         <tbody class="divide-y divide-slate-100">
@@ -528,9 +718,9 @@
               <a href="/price/{{ detail.prefecture_slug }}/{{ m.slug }}" class="text-brand-600 hover:underline">{{ m.name_ja }}</a>
             </td>
             <td class="px-3 py-2 text-right tabular-nums">{{ format_count(m.total_transactions) }}</td>
-            <td class="px-3 py-2 text-right tabular-nums">{{ format_man_yen(m.recent_avg_price) }}</td>
+            <td class="px-3 py-2 text-right tabular-nums">{{ format_man_yen(m.median_price) }}</td>
             <td class="px-3 py-2 text-right hidden sm:table-cell">
-              <a href="/compare?a={{ detail.prefecture_slug }}/{{ detail.slug }}&b={{ detail.prefecture_slug }}/{{ m.slug }}"
+              <a href="{{ compare_url(detail.prefecture_slug, detail.slug, detail.prefecture_slug, m.slug) }}"
                  class="text-xs text-brand-600 hover:underline">比較</a>
             </td>
           </tr>
@@ -559,11 +749,6 @@
           {% endif %}
         {% endfor %}
       </select>
-      <label for="tx-price-class" class="text-sm text-slate-600">価格区分:</label>
-      <select id="tx-price-class" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm">
-        <option value="01">取引価格</option>
-        <option value="02">成約価格</option>
-      </select>
       <span id="tx-filter-count" class="text-xs text-slate-400"></span>
     </div>
     <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -583,7 +768,7 @@
           </tr>
         </thead>
         <tbody id="tx-tbody" class="divide-y divide-slate-100">
-          {% for tx in detail.recent_transactions %}
+          {% for tx in detail.recent_transactions[:20] %}
           <tr class="hover:bg-slate-50">
             <td class="px-4 py-3 whitespace-nowrap text-slate-600">{{ tx.period_label or quarter_label(tx.trade_year, tx.trade_quarter) }}</td>
             <td class="px-4 py-3">{{ tx.property_type or '—' }}</td>
@@ -602,7 +787,7 @@
     </div>
     <div class="flex justify-center gap-3 mt-4 no-print" id="tx-pagination">
       <button type="button" id="tx-prev" class="rounded-lg border border-slate-200 px-4 py-2 text-sm disabled:opacity-40" disabled>前へ</button>
-      <span id="tx-page-info" class="text-sm text-slate-500 self-center">1ページ目</span>
+      <span id="tx-page-info" class="text-sm text-slate-500 self-center">1ページ</span>
       <button type="button" id="tx-next" class="rounded-lg border border-slate-200 px-4 py-2 text-sm">次へ</button>
     </div>
   </div>
@@ -641,7 +826,7 @@
             <td class="px-3 py-2 text-right tabular-nums text-emerald-700">{{ format_yen_per_sqm(y.avg_unit_price) }}</td>
             <td class="px-3 py-2 text-right tabular-nums hidden sm:table-cell">
               {% if y.yoy_avg_price_pct is not none %}
-                <span class="{% if y.yoy_avg_price_pct >= 0 %}text-emerald-600{% else %}text-rose-600{% endif %}">{{ "%+.1f"|format(y.yoy_avg_price_pct) }}%</span>
+                {{ change_badge(y.yoy_avg_price_pct) }}
               {% else %}—{% endif %}
             </td>
           </tr>
@@ -674,11 +859,12 @@
 
   {# Tab: Regional news #}
   <div data-tab-panel="news" class="hidden">
-    <div class="flex items-center justify-between gap-4 mb-4">
-      <h2 class="text-lg font-bold">{{ detail.prefecture_name }}{{ detail.name_ja }}の不動産ニュース</h2>
+    <div class="flex items-center justify-between gap-4 mb-2">
+      <h2 class="text-lg font-bold">相場判断の参考ニュース</h2>
       <a href="/news/area/{{ detail.prefecture_slug }}/{{ detail.slug }}"
-         class="text-sm text-brand-600 font-medium hover:underline shrink-0">すべて見る →</a>
+         class="text-sm text-brand-600 font-medium hover:underline shrink-0">一覧を見る →</a>
     </div>
+    <p class="text-sm text-slate-500 mb-6">地価・取引・住宅市場など、{{ detail.name_ja }}の相場検討に役立つ関連記事です。</p>
     {% if regional_news and regional_news['items'] %}
     <div class="grid md:grid-cols-2 gap-4">
       {% for item in regional_news['items'] %}
@@ -709,7 +895,11 @@
           {% for s in stations %}
           <tr class="hover:bg-slate-50">
             <td class="px-4 py-3">
+              {% if publish_deep_pages() %}
               <a href="/station/{{ s.id }}" class="font-medium text-brand-700 hover:underline">{{ s.station_name }}駅</a>
+              {% else %}
+              <span class="font-medium">{{ s.station_name }}駅</span>
+              {% endif %}
             </td>
             <td class="px-4 py-3 text-slate-500 hidden sm:table-cell">{{ s.line_name }}</td>
             <td class="px-4 py-3 text-right tabular-nums text-emerald-700">
@@ -747,7 +937,19 @@
 
 {# Sidebar #}
 <aside class="hidden lg:block mt-8 lg:mt-0 no-print">
-  {% if detail.related_municipalities %}
+  {% if detail.similar_municipalities %}
+  <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sticky top-32">
+    <h2 class="font-bold text-sm text-slate-600 mb-3">価格帯が近いエリア</h2>
+    <div class="space-y-2">
+      {% for m in detail.similar_municipalities[:5] %}
+      <a href="/price/{{ detail.prefecture_slug }}/{{ m.slug }}" class="block text-sm hover:text-brand-700">
+        <span class="font-medium">{{ m.name_ja }}</span>
+        <span class="text-xs text-slate-400 tabular-nums ml-1">{{ format_man_yen(m.median_price) if m.median_price else "" }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  {% elif detail.related_municipalities %}
   <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sticky top-32">
     <h2 class="font-bold text-sm text-slate-600 mb-3">同じ都道府県の人気エリア</h2>
     <div class="space-y-2">
@@ -768,8 +970,8 @@
   {% if regional_news and regional_news['items'] %}
   <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm mt-6 sticky top-32">
     <div class="flex items-center justify-between gap-2 mb-3">
-      <h2 class="font-bold text-sm text-slate-600">地域ニュース</h2>
-      <a href="/news/area/{{ detail.prefecture_slug }}/{{ detail.slug }}" class="text-xs text-brand-600 hover:underline">すべて</a>
+      <h2 class="font-bold text-sm text-slate-600">相場判断の参考ニュース</h2>
+      <a href="/news/area/{{ detail.prefecture_slug }}/{{ detail.slug }}" class="text-xs text-brand-600 hover:underline">一覧</a>
     </div>
     <div class="space-y-3">
       {% for item in regional_news['items'][:4] %}
@@ -779,6 +981,7 @@
       </a>
       {% endfor %}
     </div>
+    <a href="#news" class="block mt-3 text-xs text-brand-600 hover:underline">ページ内の地域ニュースへ →</a>
   </div>
   {% endif %}
 </aside>
@@ -786,11 +989,14 @@
 </section>
 </article>
 
+{# グラフ・取引事例の絞り込み・相場シミュレーターの生成（tools/build_custom_overlays.py）が読むデータ。1 回だけ埋め込む #}
+<script type="application/json" id="muni-data">{{ detail.model_dump() | tojson | safe }}</script>
 <script>
   document.addEventListener("DOMContentLoaded", function () {
-    initMunicipalityCharts({{ detail.model_dump() | tojson | safe }});
+    var muniData = readPageData("muni-data") || {};
+    initMunicipalityCharts(muniData);
     if (typeof initPurchaseInsightCharts === "function") {
-      initPurchaseInsightCharts({{ detail.model_dump() | tojson | safe }});
+      initPurchaseInsightCharts(muniData);
     }
     {% if detail.land_prices and detail.land_prices.point_count > 0 %}
     initLandPriceMap("{{ detail.prefecture_slug }}", "{{ detail.slug }}", {{ detail.land_prices.latest_year }});

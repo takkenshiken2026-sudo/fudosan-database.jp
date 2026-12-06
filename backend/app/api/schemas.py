@@ -13,14 +13,18 @@ class PrefectureSummary(BaseModel):
     municipality_count: int = 0
     total_transactions: int = 0
     avg_price: Optional[float] = None
+    median_price: Optional[float] = None
+    yoy_price_change_pct: Optional[float] = None
 
 
 class MunicipalitySummary(BaseModel):
+    # median_price: 中古マンション取引価格の中央値（直近12四半期。件数不足なら None）
     code: str
     name_ja: str
     slug: str
     total_transactions: int = 0
     recent_avg_price: Optional[float] = None
+    median_price: Optional[float] = None
     latest_year: Optional[int] = None
     latest_quarter: Optional[int] = None
 
@@ -32,6 +36,10 @@ class StatBucket(BaseModel):
     transaction_count: int
     trade_price_avg: Optional[float] = None
     unit_price_avg: Optional[float] = None
+    area_avg: Optional[float] = None
+    # 種別ごとの㎡単価（推移グラフ用。種別を混ぜた平均価格の代わり）
+    mansion_unit_price: Optional[float] = None
+    land_unit_price: Optional[float] = None
 
 
 class YearlyStat(BaseModel):
@@ -40,6 +48,10 @@ class YearlyStat(BaseModel):
     trade_price_avg: Optional[float] = None
     unit_price_avg: Optional[float] = None
     yoy_transaction_pct: Optional[float] = None
+    mansion_unit_price: Optional[float] = None  # 中古マンションの㎡単価（価格合計÷面積合計）
+    land_unit_price: Optional[float] = None  # 土地の㎡単価（件数加重平均）
+    # 集計が確定している四半期数（最新年が集計途中なら 4 未満）。グラフの年ラベルに使う。
+    quarters: int = 4
 
 
 class PrefectureChartData(BaseModel):
@@ -68,6 +80,14 @@ class RankingItem(BaseModel):
     prefecture_slug: str
     total_transactions: int = 0
     recent_avg_price: Optional[float] = None
+    yoy_price_change_pct: Optional[float] = None
+    metric_value: Optional[float] = None
+    metric_unit: str = ""
+    metric_label: str = ""
+    secondary_value: Optional[float] = None
+    secondary_label: Optional[str] = None
+    sample_count: Optional[int] = None
+    median_price: Optional[float] = None  # 中古マンション価格の中央値（直近12四半期）
 
 
 class LandPriceSummary(BaseModel):
@@ -95,6 +115,7 @@ class LandPriceChangeItem(BaseModel):
 class HomeHighlights(BaseModel):
     top_by_volume: list[RankingItem] = []
     top_by_price: list[RankingItem] = []
+    top_by_yoy: list[RankingItem] = []
     land_price_gainers: list[LandPriceChangeItem] = []
     land_price_losers: list[LandPriceChangeItem] = []
     land_price_year: Optional[int] = None
@@ -107,6 +128,7 @@ class HomeChartData(BaseModel):
     land_price_yearly: list[LandPriceYearlyStat] = []
     top_prefectures_volume: list[PrefectureSummary] = []
     top_prefectures_price: list[PrefectureSummary] = []
+    top_prefectures_yoy: list[PrefectureSummary] = []
 
 
 class TransactionItem(BaseModel):
@@ -131,6 +153,8 @@ class InsightBucket(BaseModel):
     transaction_count: int
     trade_price_avg: Optional[float] = None
     unit_price_avg: Optional[float] = None
+    code: Optional[str] = None
+    slug: Optional[str] = None
 
 
 class PriceClassComparison(BaseModel):
@@ -227,6 +251,9 @@ class StationDetail(StationSummary):
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     yearly_passengers: list[StationYearlyPassenger] = []
+    nearby_municipalities: list[StationMunicipalityPrice] = []
+    nearby_land_price_avg: Optional[float] = None
+    nearby_land_price_point_count: int = 0
 
 
 class DistrictSearchResult(BaseModel):
@@ -236,6 +263,128 @@ class DistrictSearchResult(BaseModel):
     municipality_slug: str
     prefecture_slug: str
     transaction_count: int = 0
+    area_slug: str = ""
+
+
+class DistrictSummary(BaseModel):
+    code: str
+    name: str
+    slug: str
+    transaction_count: int = 0
+    recent_avg_price: Optional[float] = None
+
+
+class DistrictDetail(BaseModel):
+    code: str
+    name: str
+    slug: str
+    municipality_code: str
+    municipality_name: str
+    municipality_slug: str
+    prefecture_code: str
+    prefecture_name: str
+    prefecture_slug: str
+    total_transactions: int = 0
+    recent_avg_price: Optional[float] = None
+    latest_year: Optional[int] = None
+    latest_quarter: Optional[int] = None
+    yearly_stats: list[YearlyStat] = []
+    property_stats: list[StatBucket] = []
+    recent_transactions: list[TransactionItem] = []
+    sibling_districts: list[DistrictSummary] = []
+    yoy_price_change_pct: Optional[float] = None
+    municipality_avg_price: Optional[float] = None
+    price_gap_pct: Optional[float] = None
+    municipality_avg_unit_price: Optional[float] = None
+    unit_price_gap_pct: Optional[float] = None
+    municipality_yearly_stats: list[YearlyStat] = []
+    type_summary: Optional["TypeMarketSummary"] = None
+    municipality_type_summary: Optional["TypeMarketSummary"] = None
+
+
+class EstatMetricItem(BaseModel):
+    label: str
+    value: float
+    unit: str = ""
+    year: Optional[int] = None
+    source: str = ""
+
+
+class EstatPopulationPoint(BaseModel):
+    year: int
+    population: int
+
+
+class EstatBuildingAgeBucket(BaseModel):
+    label: str
+    count: int
+
+
+class MunicipalityEstatInsights(BaseModel):
+    available: bool = False
+    population: Optional[int] = None
+    population_year: Optional[int] = None
+    population_change_pct: Optional[float] = None
+    population_series: list[EstatPopulationPoint] = []
+    building_age_chart: list[EstatBuildingAgeBucket] = []
+    highlights: list[EstatMetricItem] = []
+    details: list[EstatMetricItem] = []
+    latest_year: Optional[int] = None
+    sources: list[str] = []
+    average_monthly_rent: Optional[float] = None
+    elderly_pct: Optional[float] = None
+    owner_occupied_pct: Optional[float] = None
+    vacancy_pct: Optional[float] = None
+    population_density: Optional[float] = None
+    single_household_pct: Optional[float] = None
+    housing_count: Optional[int] = None
+
+
+class CrossMetric(BaseModel):
+    key: str
+    label: str
+    value: float
+    unit: str = ""
+    description: str = ""
+
+
+class SimilarMunicipality(MunicipalitySummary):
+    similarity_score: float = 0
+    similarity_reasons: list[str] = []
+
+
+class StationMunicipalityPrice(BaseModel):
+    code: str
+    name_ja: str
+    slug: str
+    prefecture_name: str
+    prefecture_slug: str
+    recent_avg_price: Optional[float] = None
+    median_price: Optional[float] = None
+    land_price_avg: Optional[float] = None
+    matched_point_count: int = 0
+
+
+class MarketTypeStat(BaseModel):
+    """物件種別ごとの相場（確定済み直近12四半期の中央値）。"""
+
+    kind: str  # mansion / land / house
+    label: str
+    count: int = 0
+    median_price: Optional[float] = None
+    median_unit_price: Optional[float] = None  # 円/㎡
+    median_tsubo_price: Optional[float] = None  # 円/坪
+    yoy_pct: Optional[float] = None  # 同じ種別の直近4四半期 vs 前年同期
+    yoy_basis: str = ""
+
+
+class TypeMarketSummary(BaseModel):
+    period_label: str = ""
+    yoy_label: str = ""
+    complete_through: str = ""  # 集計が確定している最新四半期
+    mansion: Optional[MarketTypeStat] = None
+    land: Optional[MarketTypeStat] = None
+    house: Optional[MarketTypeStat] = None
 
 
 class MunicipalityDetail(BaseModel):
@@ -257,9 +406,13 @@ class MunicipalityDetail(BaseModel):
     land_prices: Optional[LandPriceSummary] = None
     land_price_yearly: list[LandPriceYearlyStat] = []
     related_municipalities: list[MunicipalitySummary] = []
+    similar_municipalities: list[SimilarMunicipality] = []
     yoy_price_change_pct: Optional[float] = None
     stats_updated_at: Optional[datetime] = None
     purchase_insights: Optional[PurchaseInsights] = None
+    estat_insights: Optional[MunicipalityEstatInsights] = None
+    cross_metrics: list[CrossMetric] = []
+    type_summary: Optional[TypeMarketSummary] = None
 
 
 class CompareSide(BaseModel):
@@ -275,6 +428,7 @@ class CompareSide(BaseModel):
     yoy_price_change_pct: Optional[float] = None
     land_prices: Optional[LandPriceSummary] = None
     land_price_yearly: list[LandPriceYearlyStat] = []
+    type_summary: Optional[TypeMarketSummary] = None
 
 
 class CompareView(BaseModel):
@@ -301,3 +455,7 @@ class AppraisalDataset(BaseModel):
     prefectures: list[AppraisalPrefecture] = []
     base_year: Optional[int] = None
     area_count: int = 0
+
+
+# 前方参照（TypeMarketSummary は後で定義）を解決する
+DistrictDetail.model_rebuild()

@@ -20,6 +20,19 @@ def format_yen_per_sqm(value: Optional[float | int]) -> str:
     return f"{int(value):,}円/㎡"
 
 
+def format_man_per_sqm(value: Optional[float | int]) -> str:
+    """㎡単価を「67.0万円/㎡」形式で（一般の利用者が読みやすい単位）。"""
+    if value is None:
+        return "—"
+    return f"{float(value) / 10_000:,.1f}万円/㎡"
+
+
+def format_man_per_tsubo(value: Optional[float | int]) -> str:
+    if value is None:
+        return "—"
+    return f"{float(value) / 10_000:,.0f}万円/坪"
+
+
 def format_count(value: Optional[int]) -> str:
     if value is None:
         return "0"

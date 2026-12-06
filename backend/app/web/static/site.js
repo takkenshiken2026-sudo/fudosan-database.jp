@@ -90,15 +90,163 @@
     });
   }
 
-  // --- Search autocomplete (reusable) ---
-  function setupAutocomplete(inputId, resultsId, wrapId, onSelect) {
+  // --- 検索（静的データ /data/search/ を使う。GitHub Pages には /api が無い） ---
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  // 全角半角・カタカナひらがな・大文字小文字・空白の違いを吸収する
+  function normQuery(s) {
+    return (s || "")
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
+      .replace(/[\s　]+/g, "");
+  }
+
+  const AreaSearch = (function () {
+    let indexPromise = null;
+    const shardCache = {};
+
+    function loadIndex() {
+      if (!indexPromise) {
+        indexPromise = fetch("/data/search/municipalities.json")
+          .then((r) => {
+            if (!r.ok) throw new Error(String(r.status));
+            return r.json();
+          })
+          .then((d) => ({
+            munis: d.municipalities.map((r) => ({
+              name: r[0], pref_name: r[1], pref_slug: r[2], slug: r[3], count: r[4],
+              kana: r[5] || "", roman: r[6] || "",
+              n: normQuery(r[0]), full: normQuery(r[1] + r[0]),
+            })),
+            prefs: d.prefectures.map((r) => ({
+              name: r[0], slug: r[1], kana: r[2] || "", roman: r[3] || "", n: normQuery(r[0]),
+            })),
+            keys: {
+              districts: new Set(d.districts_keys || []),
+              stations: new Set(d.stations_keys || []),
+            },
+          }))
+          .catch((e) => {
+            indexPromise = null;
+            throw e;
+          });
+      }
+      return indexPromise;
+    }
+
+    // 地区・駅は件数が多いので、名前の 1 文字目ごとのファイルを必要なときだけ読む
+    function loadShard(kind, raw, idx) {
+      const ch = (raw || "").normalize("NFKC").trim()[0];
+      if (!ch || /[\x00-\x7f]/.test(ch)) return Promise.resolve([]);
+      const key = ch.codePointAt(0).toString(16);
+      if (!idx.keys[kind].has(key)) return Promise.resolve([]);
+      const k = kind + "/" + key;
+      if (!(k in shardCache)) {
+        shardCache[k] = fetch(`/data/search/${kind}/${key}.json`)
+          .then((r) => (r.ok ? r.json() : []))
+          .catch(() => []);
+      }
+      return shardCache[k];
+    }
+
+    function scoreMuni(m, q, ascii) {
+      if (m.n === q) return 0;
+      if (m.n.startsWith(q)) return 1;
+      if (m.full.startsWith(q)) return 2;
+      if (m.kana.startsWith(q)) return 3;
+      if (ascii && m.roman.startsWith(q)) return 3;
+      if (m.n.includes(q)) return 4;
+      if (m.full.includes(q)) return 5;
+      if (m.kana.includes(q)) return 6;
+      if (ascii && q.length >= 3 && m.roman.includes(q)) return 7;
+      return -1;
+    }
+
+    function muniItem(m) {
+      return {
+        type: "muni", href: `/price/${m.pref_slug}/${m.slug}`, title: m.name, sub: m.pref_name,
+        count: m.count, pref_slug: m.pref_slug, slug: m.slug, pref_name: m.pref_name, name: m.name,
+      };
+    }
+
+    async function search(raw, opts) {
+      const o = opts || {};
+      const q = normQuery(raw);
+      if (!q) return [];
+      const ascii = /^[a-z0-9-]+$/.test(q);
+      const idx = await loadIndex();
+      const out = [];
+      if (!o.municipalitiesOnly) {
+        idx.prefs.forEach((p) => {
+          if (p.n.startsWith(q) || p.kana.startsWith(q) || (ascii && q.length >= 3 && p.roman.startsWith(q))) {
+            out.push({ type: "pref", href: `/price/${p.slug}`, title: p.name, sub: "都道府県の相場", count: 0 });
+          }
+        });
+      }
+      const munis = [];
+      idx.munis.forEach((m) => {
+        const s = scoreMuni(m, q, ascii);
+        if (s >= 0) munis.push([s, m]);
+      });
+      munis.sort((a, b) => a[0] - b[0] || b[1].count - a[1].count);
+      munis.slice(0, o.limit || 8).forEach(([, m]) => out.push(muniItem(m)));
+      if (o.municipalitiesOnly) return out;
+
+      const extra = o.extraLimit == null ? 4 : o.extraLimit;
+      if (extra > 0) {
+        const [districts, stations] = await Promise.all([loadShard("districts", raw, idx), loadShard("stations", raw, idx)]);
+        districts
+          .filter((d) => normQuery(d[0]).startsWith(q))
+          .slice(0, extra)
+          .forEach((d) => out.push({
+            type: "district", href: `/price/${d[3]}/${d[4]}/area/${d[5]}`, title: d[0], sub: `${d[2]}${d[1]}`, count: 0,
+          }));
+        stations
+          .filter((s) => normQuery(s[0]).startsWith(q))
+          .slice(0, extra)
+          .forEach((s) => out.push({
+            type: "station", href: `/station/${s[3]}`, title: `${s[0]}駅`, sub: [s[2], s[1]].filter(Boolean).join(" "), count: 0,
+          }));
+      }
+      return out;
+    }
+
+    return { search, loadIndex, muniItem };
+  })();
+  window.AreaSearch = AreaSearch;
+
+  const TYPE_HEADINGS = { pref: "都道府県", muni: "市区町村", district: "町名・地区", station: "駅" };
+
+  function trackSearch(q, count) {
+    if (typeof gtag === "function" && q) gtag("event", "search", { search_term: q, result_count: count });
+  }
+
+  var POPULAR_SEARCH_SUGGESTIONS = [
+    ["渋谷区", "東京都", "tokyo", "shibuya-ku"],
+    ["世田谷区", "東京都", "tokyo", "setagaya-ku"],
+    ["港区", "東京都", "tokyo", "minato-ku"],
+    ["横浜市中区", "神奈川県", "kanagawa", "naka-ku"],
+    ["大阪市北区", "大阪府", "osaka", "kita-ku"],
+    ["名古屋市中区", "愛知県", "aichi", "naka-ku"],
+    ["福岡市中央区", "福岡県", "fukuoka", "chuuou-ku"],
+  ].map(([name, pref_name, pref_slug, slug]) =>
+    AreaSearch.muniItem({ name, pref_name, pref_slug, slug, count: 0 })
+  );
+
+  function setupAutocomplete(inputId, resultsId, wrapId, onSelect, options) {
     const searchInput = document.getElementById(inputId);
     const searchResults = document.getElementById(resultsId);
     if (!searchInput || !searchResults) return;
 
+    const opts = options || {};
+    const showPopularOnFocus = opts.showPopularOnFocus !== false;
     let searchTimer = null;
     let activeIndex = -1;
     let currentItems = [];
+    let seq = 0;
 
     function getItems() {
       return searchResults.querySelectorAll(".search-result-item");
@@ -113,32 +261,43 @@
       });
     }
 
-    function renderResults(items) {
+    function renderResults(items, meta) {
       currentItems = items;
       activeIndex = -1;
+      const popular = !!(meta && meta.popular);
       if (!items.length) {
         searchResults.innerHTML =
-          '<div class="px-4 py-3 text-sm text-slate-500">該当する市区町村がありません</div>';
+          '<div class="px-4 py-3 text-sm text-slate-500">該当するエリアがありません。市区町村名の一部（例: 世田谷）でもお探しいただけます。</div>';
         searchResults.classList.remove("hidden");
         return;
       }
+      let lastType = null;
       searchResults.innerHTML = items
-        .map(
-          (item, i) => `
-        <a href="#" class="search-result-item" role="option" data-index="${i}">
-          <span class="font-medium text-ink-900">${item.name_ja}</span>
-          <span class="text-xs text-slate-500">${item.prefecture_name}</span>
-          <span class="text-xs text-brand-600 ml-auto">${item.total_transactions.toLocaleString()}件</span>
-        </a>`
-        )
+        .map((item, i) => {
+          let head = "";
+          if (popular && i === 0) head = '<div class="search-suggest-heading">よく見られているエリア</div>';
+          else if (!popular && item.type !== lastType && !opts.municipalitiesOnly) {
+            head = `<div class="search-suggest-heading">${TYPE_HEADINGS[item.type] || ""}</div>`;
+          }
+          lastType = item.type;
+          const count = item.count > 0
+            ? `<span class="text-xs text-slate-400 ml-auto tabular-nums">取引${Number(item.count).toLocaleString()}件</span>`
+            : "";
+          return `${head}
+        <a href="${esc(item.href)}" class="search-result-item" role="option" data-index="${i}">
+          <span class="font-medium text-ink-900">${esc(item.title)}</span>
+          <span class="text-xs text-slate-500">${esc(item.sub)}</span>
+          ${count}
+        </a>`;
+        })
         .join("");
       searchResults.classList.remove("hidden");
 
       searchResults.querySelectorAll(".search-result-item").forEach((el) => {
         el.addEventListener("click", (e) => {
-          e.preventDefault();
           const idx = parseInt(el.dataset.index, 10);
-          if (currentItems[idx]) {
+          if (currentItems[idx] && onSelect) {
+            e.preventDefault();
             onSelect(currentItems[idx], searchInput, searchResults);
           }
         });
@@ -150,22 +309,39 @@
       activeIndex = -1;
     }
 
+    function showPopularSuggestions() {
+      if (!showPopularOnFocus) return;
+      renderResults(POPULAR_SEARCH_SUGGESTIONS, { popular: true });
+    }
+
+    searchInput.addEventListener("focus", () => {
+      AreaSearch.loadIndex().catch(() => {});
+      if (searchInput.value.trim().length < 1) showPopularSuggestions();
+    });
+
+    searchInput.addEventListener("click", () => {
+      if (searchInput.value.trim().length < 1) showPopularSuggestions();
+    });
+
     searchInput.addEventListener("input", () => {
       clearTimeout(searchTimer);
       const q = searchInput.value.trim();
       if (q.length < 1) {
-        hideResults();
+        showPopularSuggestions();
         return;
       }
+      const my = ++seq;
       searchTimer = setTimeout(async () => {
         try {
-          const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&limit=8`);
-          const data = await res.json();
-          renderResults(data);
+          const items = await AreaSearch.search(q, {
+            limit: opts.limit || 8,
+            municipalitiesOnly: !!opts.municipalitiesOnly,
+          });
+          if (my === seq) renderResults(items);
         } catch {
-          hideResults();
+          if (my === seq) hideResults();
         }
-      }, 250);
+      }, 120);
     });
 
     searchInput.addEventListener("keydown", (e) => {
@@ -183,46 +359,82 @@
         setActive(activeIndex > 0 ? activeIndex - 1 : items.length - 1);
       } else if (e.key === "Enter" && activeIndex >= 0) {
         e.preventDefault();
-        if (currentItems[activeIndex]) {
-          onSelect(currentItems[activeIndex], searchInput, searchResults);
-        }
+        if (currentItems[activeIndex]) onSelect(currentItems[activeIndex], searchInput, searchResults);
       }
     });
 
-    if (wrapId) {
-      document.addEventListener("click", (e) => {
-        const wrap = document.getElementById(wrapId);
-        if (wrap && !wrap.contains(e.target)) hideResults();
-      });
+    const wrap = wrapId ? document.getElementById(wrapId) : searchInput.parentElement;
+    document.addEventListener("click", (e) => {
+      if (wrap && !wrap.contains(e.target)) hideResults();
+    });
+  }
+
+  function goTo(item, input) {
+    trackSearch(input && input.value.trim(), 1);
+    location.href = item.href;
+  }
+
+  setupAutocomplete("global-search", "search-results", "global-search-wrap", goTo);
+  setupAutocomplete("hero-search", "hero-search-results", "hero-search-wrap", goTo);
+  setupAutocomplete("search-page-input", "search-page-results", "search-page-wrap", goTo);
+
+  // --- 検索結果ページ（/search?q=...）: 静的ページなのでブラウザ側で結果を描く ---
+  const searchList = document.getElementById("search-page-list");
+  if (searchList) {
+    const q = new URLSearchParams(location.search).get("q") || "";
+    const input = document.getElementById("search-page-input");
+    const heading = document.getElementById("search-page-heading");
+    const summary = document.getElementById("search-page-summary");
+    if (q.trim()) {
+      if (input) input.value = q;
+      if (heading) heading.textContent = `「${q}」の検索結果`;
+      document.title = `「${q}」の検索結果｜${document.title.split("｜").pop()}`;
+      AreaSearch.search(q, { limit: 30, extraLimit: 15 })
+        .then((items) => {
+          trackSearch(q, items.length);
+          if (summary) summary.textContent = items.length ? `${items.length}件見つかりました` : "";
+          if (!items.length) {
+            searchList.innerHTML =
+              '<p class="text-slate-600 text-sm">該当するエリアがありません。市区町村名の一部（例: 「世田谷」「よこはま」）や、町名・駅名の先頭の文字から探せます。</p>';
+            return;
+          }
+          const groups = {};
+          items.forEach((it) => (groups[it.type] = groups[it.type] || []).push(it));
+          searchList.innerHTML = ["muni", "pref", "district", "station"]
+            .filter((t) => groups[t])
+            .map((t) => `
+            <h2 class="text-sm font-bold text-slate-500 mb-3">${TYPE_HEADINGS[t]}（${groups[t].length}件）</h2>
+            <ol class="space-y-2 list-none mb-8">${groups[t]
+              .map((it) => `
+              <li><a href="${esc(it.href)}" class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 hover:border-brand-400 hover:bg-brand-50/50 transition">
+                <span><span class="font-medium">${esc(it.title)}</span><span class="text-xs text-slate-500 ml-2">${esc(it.sub)}</span></span>
+                ${it.count > 0 ? `<span class="text-xs text-slate-400 tabular-nums">取引${Number(it.count).toLocaleString()}件</span>` : ""}
+              </a></li>`)
+              .join("")}</ol>`)
+            .join("");
+        })
+        .catch(() => {
+          searchList.innerHTML = '<p class="text-slate-600 text-sm">検索データを読み込めませんでした。時間をおいて再度お試しください。</p>';
+        });
     }
   }
 
-  setupAutocomplete("global-search", "search-results", "global-search-wrap", (item) => {
-    location.href = `/price/${item.prefecture_slug}/${item.slug}`;
-  });
+  // --- エリア比較の選択欄 ---
+  function comparePath(a, b) {
+    return `/compare/?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`;
+  }
+  window.comparePath = comparePath;
 
-  setupAutocomplete("hero-search", "hero-search-results", "hero-search-wrap", (item, input, results) => {
-    location.href = `/price/${item.prefecture_slug}/${item.slug}`;
-  });
-
-  // --- Compare page pickers ---
   function setupComparePicker(side) {
-    const inputId = `compare-search-${side}`;
-    const resultsId = `compare-results-${side}`;
-    const hiddenId = `compare-${side}`;
-
-    setupAutocomplete(inputId, resultsId, null, (item, input, results) => {
-      input.value = `${item.prefecture_name}${item.name_ja}`;
-      const hidden = document.getElementById(hiddenId);
-      if (hidden) hidden.value = `${item.prefecture_slug}/${item.slug}`;
+    setupAutocomplete(`compare-search-${side}`, `compare-results-${side}`, null, (item, input, results) => {
+      input.value = `${item.pref_name}${item.name}`;
+      const hidden = document.getElementById(`compare-${side}`);
+      if (hidden) hidden.value = `${item.pref_slug}/${item.slug}`;
       results.classList.add("hidden");
-
       const a = document.getElementById("compare-a")?.value;
       const b = document.getElementById("compare-b")?.value;
-      if (a && b) {
-        location.href = `/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`;
-      }
-    });
+      if (a && b && a.includes("/") && b.includes("/")) location.href = comparePath(a, b);
+    }, { municipalitiesOnly: true, showPopularOnFocus: false });
   }
 
   if (document.getElementById("compare-search-a")) {
@@ -291,18 +503,31 @@
     });
   });
 
-  // --- Transaction API pagination ---
+  // --- 取引事例の絞り込み・ページ送り（ページに埋め込んだ直近の取引から、ブラウザ側で行う） ---
+  window.readPageData = function (id) {
+    const el = document.getElementById(id);
+    if (!el) return null;
+    try {
+      return JSON.parse(el.textContent);
+    } catch {
+      return null;
+    }
+  };
+
   const txPanel = document.getElementById("tx-panel");
   if (txPanel) {
-    const pref = txPanel.dataset.pref;
-    const muni = txPanel.dataset.muni;
+    const pageData = window.readPageData("muni-data");
+    const all = (pageData || {}).recent_transactions || [];
     const tbody = document.getElementById("tx-tbody");
+    // 全ページ再ビルド前の公開ページは、取引の行が表に直接入っている（#muni-data が無い）。
+    // その行を使って絞り込み・ページ送りをする。
+    const domRows = !pageData && tbody ? Array.from(tbody.rows) : [];
     const typeSel = document.getElementById("tx-filter-type");
-    const classSel = document.getElementById("tx-price-class");
     const prevBtn = document.getElementById("tx-prev");
     const nextBtn = document.getElementById("tx-next");
     const pageInfo = document.getElementById("tx-page-info");
     const countEl = document.getElementById("tx-filter-count");
+    const PAGE = 20;
     let page = 1;
 
     function fmtMan(v) {
@@ -313,127 +538,171 @@
     function fmtSqm(v) {
       return v != null ? `${Math.round(v).toLocaleString()}円/㎡` : "—";
     }
+    // マンションは元データに㎡単価が無いので、価格÷面積で出す（サイト内の㎡単価と同じ定義）
+    function unitOf(tx) {
+      if (tx.unit_price != null) return tx.unit_price;
+      return /マンション/.test(tx.property_type || "") && tx.trade_price && tx.area ? tx.trade_price / tx.area : null;
+    }
+    // 使われていない「価格区分」の選択欄（旧ページ）は出さない
+    const priceClass = document.getElementById("tx-price-class");
+    if (priceClass) {
+      priceClass.classList.add("hidden");
+      document.querySelector('label[for="tx-price-class"]')?.classList.add("hidden");
+    }
+    const cellText = (row, i) => (row.cells[i]?.textContent || "").trim();
+    domRows.forEach((row) => {
+      // 旧ページのマンションの㎡単価「—」を埋める（億円表示は丸めが粗いので対象外）
+      const unitCell = row.cells[4];
+      if (!unitCell || cellText(row, 4) !== "—" || !/マンション/.test(cellText(row, 1))) return;
+      const price = cellText(row, 3).match(/^([\d,]+)万円$/);
+      const area = parseFloat(cellText(row, 5).replace(/,/g, ""));
+      if (price && area > 0) unitCell.textContent = fmtSqm((Number(price[1].replace(/,/g, "")) * 10000) / area);
+    });
 
-    async function loadTx(resetPage) {
-      if (resetPage) page = 1;
-      const params = new URLSearchParams({
-        page: String(page),
-        page_size: "20",
-        price_classification: classSel?.value || "01",
-      });
-      if (typeSel?.value) params.set("property_type", typeSel.value);
-      const res = await fetch(`/api/municipalities/${pref}/${muni}/transactions?${params}`);
-      const data = await res.json();
-      if (!tbody) return;
-      tbody.innerHTML = data.items
-        .map(
-          (tx) => `
-        <tr class="hover:bg-slate-50">
-          <td class="px-4 py-3 whitespace-nowrap text-slate-600">${tx.period_label || tx.trade_year + " Q" + tx.trade_quarter}</td>
-          <td class="px-4 py-3">${tx.property_type || "—"}</td>
-          <td class="px-4 py-3">${tx.district_name || "—"}</td>
-          <td class="px-4 py-3 text-right tabular-nums font-medium">${fmtMan(tx.trade_price)}</td>
-          <td class="px-4 py-3 text-right tabular-nums">${fmtSqm(tx.unit_price)}</td>
-          <td class="px-4 py-3 text-right tabular-nums">${tx.area ? tx.area.toFixed(1) + "㎡" : "—"}</td>
-          <td class="px-4 py-3 hidden md:table-cell">${tx.floor_plan || "—"}</td>
-          <td class="px-4 py-3 hidden lg:table-cell">${tx.building_year || "—"}</td>
-          <td class="px-4 py-3 hidden xl:table-cell">${tx.renovation || "—"}</td>
-          <td class="px-4 py-3 hidden lg:table-cell">${tx.city_planning || "—"}</td>
-        </tr>`
-        )
-        .join("");
-      if (countEl) countEl.textContent = `全${data.total.toLocaleString()}件`;
-      if (pageInfo) pageInfo.textContent = `${data.page}ページ目`;
-      if (prevBtn) prevBtn.disabled = data.page <= 1;
-      if (nextBtn) nextBtn.disabled = !data.has_more;
+    function renderDom() {
+      const type = typeSel?.value || "";
+      const rows = type ? domRows.filter((r) => cellText(r, 1) === type) : domRows;
+      const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+      page = Math.min(Math.max(1, page), pages);
+      const shown = new Set(rows.slice((page - 1) * PAGE, page * PAGE));
+      domRows.forEach((r) => { r.hidden = !shown.has(r); });
+      if (countEl) countEl.textContent = `${rows.length.toLocaleString()}件`;
+      if (pageInfo) pageInfo.textContent = `${page} / ${pages}ページ`;
+      if (prevBtn) prevBtn.disabled = page <= 1;
+      if (nextBtn) nextBtn.disabled = page >= pages;
     }
 
-    typeSel?.addEventListener("change", () => loadTx(true));
-    classSel?.addEventListener("change", () => loadTx(true));
-    prevBtn?.addEventListener("click", () => { if (page > 1) { page--; loadTx(); } });
-    nextBtn?.addEventListener("click", () => { page++; loadTx(); });
+    function render() {
+      const type = typeSel?.value || "";
+      const rows = type ? all.filter((tx) => tx.property_type === type) : all;
+      const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+      page = Math.min(Math.max(1, page), pages);
+      if (tbody) {
+        tbody.innerHTML = rows
+          .slice((page - 1) * PAGE, page * PAGE)
+          .map((tx) => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-3 whitespace-nowrap text-slate-600">${esc(tx.period_label || `${tx.trade_year}年第${tx.trade_quarter}四半期`)}</td>
+          <td class="px-4 py-3">${esc(tx.property_type || "—")}</td>
+          <td class="px-4 py-3">${esc(tx.district_name || "—")}</td>
+          <td class="px-4 py-3 text-right tabular-nums font-medium">${fmtMan(tx.trade_price)}</td>
+          <td class="px-4 py-3 text-right tabular-nums">${fmtSqm(unitOf(tx))}</td>
+          <td class="px-4 py-3 text-right tabular-nums">${tx.area ? Number(tx.area).toFixed(1) + "㎡" : "—"}</td>
+          <td class="px-4 py-3 hidden md:table-cell">${esc(tx.floor_plan || "—")}</td>
+          <td class="px-4 py-3 hidden lg:table-cell">${esc(tx.building_year || "—")}</td>
+          <td class="px-4 py-3 hidden xl:table-cell">${esc(tx.renovation || "—")}</td>
+          <td class="px-4 py-3 hidden lg:table-cell">${esc(tx.city_planning || "—")}</td>
+        </tr>`)
+          .join("");
+      }
+      if (countEl) countEl.textContent = `${rows.length.toLocaleString()}件`;
+      if (pageInfo) pageInfo.textContent = `${page} / ${pages}ページ`;
+      if (prevBtn) prevBtn.disabled = page <= 1;
+      if (nextBtn) nextBtn.disabled = page >= pages;
+    }
+
+    const draw = all.length ? render : domRows.length ? renderDom : null;
+    if (draw) {
+      const scrollToTable = () => txPanel.scrollIntoView({ block: "start", behavior: "smooth" });
+      typeSel?.addEventListener("change", () => { page = 1; draw(); });
+      prevBtn?.addEventListener("click", () => { page--; draw(); scrollToTable(); });
+      nextBtn?.addEventListener("click", () => { page++; draw(); scrollToTable(); });
+      draw();
+    }
   }
 
   // --- Tab navigation ---
   const tabBtns = document.querySelectorAll("[data-tab]");
   const tabPanels = document.querySelectorAll("[data-tab-panel]");
+  const moreWrap = document.getElementById("muni-more-tabs");
+  const moreBtn = document.getElementById("muni-more-tabs-btn");
+  const moreMenu = document.getElementById("muni-more-tabs-menu");
+  const secondaryTabs = new Set(["property", "land", "stations", "news"]);
+
+  function setActiveTab(target) {
+    tabBtns.forEach((b) => {
+      const active = b.dataset.tab === target;
+      b.classList.toggle("tab-active", active);
+      b.classList.toggle("tab-inactive", !active);
+    });
+    tabPanels.forEach((panel) => {
+      panel.classList.toggle("hidden", panel.dataset.tabPanel !== target);
+    });
+    if (moreBtn) {
+      const secondaryActive = secondaryTabs.has(target);
+      moreBtn.classList.toggle("tab-active", secondaryActive);
+      moreBtn.classList.toggle("tab-inactive", !secondaryActive);
+      moreBtn.setAttribute("aria-expanded", "false");
+    }
+    if (moreMenu) moreMenu.classList.add("hidden");
+    const activePanel = document.querySelector(`[data-tab-panel="${target}"]`);
+    if (activePanel) {
+      requestAnimationFrame(() => {
+        if (typeof resizeChartsIn === "function") resizeChartsIn(activePanel);
+      });
+    }
+    history.replaceState(null, "", `#${target}`);
+  }
+
   if (tabBtns.length) {
     tabBtns.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const target = btn.dataset.tab;
-        tabBtns.forEach((b) => {
-          b.classList.toggle("tab-active", b.dataset.tab === target);
-          b.classList.toggle("tab-inactive", b.dataset.tab !== target);
-        });
-        tabPanels.forEach((panel) => {
-          panel.classList.toggle("hidden", panel.dataset.tabPanel !== target);
-        });
-        const activePanel = document.querySelector(`[data-tab-panel="${target}"]`);
-        if (activePanel) {
-          requestAnimationFrame(() => {
-            if (typeof resizeChartsIn === "function") resizeChartsIn(activePanel);
-          });
-        }
-        history.replaceState(null, "", `#${target}`);
-      });
+      btn.addEventListener("click", () => setActiveTab(btn.dataset.tab));
     });
 
-    const hash = location.hash.replace("#", "");
-    if (hash) {
-      const btn = document.querySelector(`[data-tab="${hash}"]`);
-      if (btn) btn.click();
+    function activateFromHash() {
+      const hash = location.hash.replace("#", "");
+      if (!hash) return;
+      const panel = document.querySelector(`[data-tab-panel="${hash}"]`);
+      if (panel) setActiveTab(hash);
     }
+
+    activateFromHash();
+    window.addEventListener("hashchange", activateFromHash);
   }
 
-  // --- Report form municipality search ---
+  if (moreBtn && moreMenu) {
+    moreBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const open = moreMenu.classList.toggle("hidden") === false;
+      moreBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    document.addEventListener("click", (e) => {
+      if (!moreWrap?.contains(e.target)) {
+        moreMenu.classList.add("hidden");
+        moreBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
+  // --- レポート作成: 市区町村を選ぶとレポートページへ移動 ---
   const reportSearch = document.getElementById("report-search");
   const reportResults = document.getElementById("report-results");
-  const reportForm = document.getElementById("report-form");
-  let reportTimer = null;
-
   if (reportSearch && reportResults) {
-    reportSearch.addEventListener("input", () => {
-      clearTimeout(reportTimer);
-      const q = reportSearch.value.trim();
-      if (q.length < 1) {
-        reportResults.innerHTML = "";
-        return;
-      }
-      reportTimer = setTimeout(async () => {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&limit=10`);
-        const data = await res.json();
-        reportResults.innerHTML = data
-          .map(
-            (item) => `
-          <button type="button" class="report-pick w-full text-left px-4 py-3 hover:bg-brand-50 border-b border-slate-100 last:border-0"
-                  data-pref="${item.prefecture_slug}" data-muni="${item.slug}">
-            <span class="font-medium">${item.name_ja}</span>
-            <span class="text-sm text-slate-500 ml-2">${item.prefecture_name}</span>
-          </button>`
-          )
-          .join("");
-      }, 250);
-    });
-
-    reportResults.addEventListener("click", (e) => {
-      const btn = e.target.closest(".report-pick");
-      if (!btn) return;
-      const pref = btn.dataset.pref;
-      const muni = btn.dataset.muni;
-      const label = btn.querySelector(".font-medium").textContent;
-      reportSearch.value = label;
-      reportResults.innerHTML = "";
-      if (reportForm) {
-        reportForm.querySelector('[name="prefecture_slug"]').value = pref;
-        reportForm.querySelector('[name="municipality_slug"]').value = muni;
-        document.getElementById("report-selected")?.classList.remove("hidden");
-        const sel = document.getElementById("report-selected-label");
-        if (sel) sel.textContent = `${btn.querySelector(".font-medium").textContent}（${btn.querySelector(".text-sm")?.textContent?.trim() || ""}）`;
-        const submit = document.getElementById("report-submit");
-        if (submit) submit.disabled = false;
-      }
-    });
+    setupAutocomplete("report-search", "report-results", "report-search-wrap", (item) => {
+      if (typeof gtag === "function") gtag("event", "report_area_select", { area: `${item.pref_slug}/${item.slug}` });
+      location.href = `/report/${item.pref_slug}/${item.slug}`;
+    }, { municipalitiesOnly: true, limit: 10 });
   }
+
+  // --- 計測（GA4）: data-track を付けたリンク・ボタンのクリックと、市区町村ページのタブ切り替え ---
+  function pageType() {
+    const p = location.pathname;
+    if (p === "/") return "home";
+    if (/^\/price\/[^/]+\/[^/]+\/area\//.test(p)) return "district";
+    if (/^\/price\/[^/]+\/[^/]+/.test(p)) return "municipality";
+    if (/^\/price\/[^/]+/.test(p)) return "prefecture";
+    return p.split("/")[1] || "other";
+  }
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-track]");
+    if (!el || typeof gtag !== "function") return;
+    gtag("event", el.dataset.track, { area: el.dataset.area || "", page_type: pageType() });
+  });
+  document.querySelectorAll("[data-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (typeof gtag === "function") gtag("event", "area_tab_view", { tab: btn.dataset.tab, page_type: pageType() });
+    });
+  });
 
   // --- Collapsible yearly tables (accordion) ---
   // 「調査年」で始まる年次テーブル（地価公示の推移など）は、最新 VISIBLE 行のみ

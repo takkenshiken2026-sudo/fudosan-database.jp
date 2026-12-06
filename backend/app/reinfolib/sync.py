@@ -24,6 +24,7 @@ from app.reinfolib.client import (
     parse_int,
 )
 from app.reinfolib.prefectures import PREFECTURES
+from app.utils.names import full_municipality_name
 
 
 def seed_prefectures(db: Session) -> int:
@@ -68,7 +69,7 @@ def sync_municipalities(db: Session, client: ReinfolibClient) -> dict[str, int]:
                 code=municipality_code
             )
             municipality.prefecture_code = code
-            municipality.name_ja = name_ja
+            municipality.name_ja = full_municipality_name(municipality_code, name_ja)
             municipality.name_en = row.get("name_en")
             municipality.slug = municipality.slug or municipality_code
             db.add(municipality)
@@ -126,7 +127,7 @@ def _record_to_transaction(
         trade_quarter=trade_quarter,
         property_type=record.get("Type") or None,
         region=record.get("Region") or None,
-        municipality_code=str(record.get("MunicipalityCode") or ""),
+        municipality_code=str(record.get("MunicipalityCode") or "").zfill(5),
         prefecture_name=record.get("Prefecture") or None,
         municipality_name=record.get("Municipality") or None,
         district_code=record.get("DistrictCode") or None,
@@ -203,7 +204,7 @@ def sync_transactions_for_city_period(
 
     pending_districts: set[str] = set()
     for record in records:
-        municipality_code = str(record.get("MunicipalityCode") or city_code)
+        municipality_code = str(record.get("MunicipalityCode") or city_code).zfill(5)
         _upsert_district(
             db,
             municipality_code,

@@ -1,17 +1,22 @@
 from __future__ import annotations
 
+import hashlib
+from functools import lru_cache
+
 import json
+import os
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api import services
+from app.reinfolib.market_summary import get_all_type_summaries
 from app.config import settings
 from app.db import get_db
+from app.reinfolib.district_pages import get_district_detail, resolve_district
 from app.news.regional import get_regional_news
 from app.news.service import get_news_feed
 from app.reinfolib.prefectures import PREFECTURES
@@ -23,6 +28,8 @@ from app.web.content import (
 )
 from app.web.formatters import (
     format_count,
+    format_man_per_sqm,
+    format_man_per_tsubo,
     format_man_yen,
     format_news_datetime,
     format_passengers_daily,
@@ -33,20 +40,20 @@ from app.web.formatters import (
 from app.web.seo import (
     seo_about,
     seo_compare,
+    seo_district,
+    seo_estimate,
     seo_contact,
     seo_for_agents,
     seo_home,
     seo_market,
     seo_municipality,
     seo_news,
-    seo_not_found,
     seo_prefecture,
     seo_privacy,
     seo_rankings,
     seo_regional_news,
     seo_report_new,
     seo_report_page,
-    seo_satei,
     seo_search,
     seo_station,
     site_base_url,
@@ -58,18 +65,52 @@ templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.filters["tojson"] = lambda value: json.dumps(
     value, ensure_ascii=False, default=str
 )
+
+
+def publish_deep_pages() -> bool:
+    """静的ビルドで地区・駅を未生成のとき、壊れたリンクを出さない。"""
+    static = os.environ.get("STATIC_BUILD", "").strip().lower() in ("1", "true", "yes")
+    if not static:
+        return True
+    return os.environ.get("STATIC_PUBLISH_DEEP_PAGES", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+@lru_cache(maxsize=None)
+def static_url(name: str) -> str:
+    """/static/ のファイル URL に内容のハッシュを付ける（更新時に古いキャッシュを使わせない）。"""
+    try:
+        digest = hashlib.md5((STATIC_DIR / name).read_bytes()).hexdigest()[:8]
+    except OSError:
+        return f"/static/{name}"
+    return f"/static/{name}?v={digest}"
+
+
 templates.env.globals.update(
     {
+        "static_url": static_url,
         "format_man_yen": format_man_yen,
         "format_count": format_count,
         "format_yen_per_sqm": format_yen_per_sqm,
+        "format_man_per_sqm": format_man_per_sqm,
+        "format_man_per_tsubo": format_man_per_tsubo,
         "format_percent": format_percent,
         "format_news_datetime": format_news_datetime,
         "format_passengers_daily": format_passengers_daily,
         "quarter_label": quarter_label,
         "google_site_verification": settings.google_site_verification,
+        "publish_deep_pages": publish_deep_pages,
         "adsense_client": settings.adsense_client,
         "ga_measurement_id": settings.ga_measurement_id,
+        "contact_email": settings.contact_email,
+        "compare_url": services.compare_path,
+        "beta_signup_url": settings.beta_signup_url,
         # 全ページ共通フッターで都道府県ハブへ内部リンクを張るための静的マスタ。
         "all_prefectures": PREFECTURES,
     }
@@ -134,16 +175,26 @@ def home(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     highlights = services.get_home_highlights(db)
     prefectures = services.list_prefectures(db)
     chart_data = services.get_home_chart_data(db)
-    news = get_news_feed(per_category=5)
+    prefecture_map_data = [
+        {
+            "code": p.code,
+            "slug": p.slug,
+            "name_ja": p.name_ja,
+            "total_transactions": p.total_transactions,
+            "avg_price": p.avg_price,
+        }
+        for p in prefectures
+    ]
     return _render(
         request,
         "index.html",
         seo_home(_base(request)),
         highlights=highlights,
         prefectures=prefectures,
+        prefecture_map_data=prefecture_map_data,
         chart_data=chart_data.model_dump(),
         popular_areas=services.POPULAR_AREAS,
-        news=news,
+        popular_compares=services.POPULAR_COMPARES,
     )
 
 
@@ -158,33 +209,32 @@ def market_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse
     )
 
 
+@router.get("/estimate", response_class=HTMLResponse)
+def estimate_page(request: Request) -> HTMLResponse:
+    return _render(request, "estimate.html", seo_estimate(_base(request)))
+
+
 @router.get("/satei", response_class=HTMLResponse)
-def satei_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
-    dataset = services.get_appraisal_dataset(db)
-    return _render(
-        request,
-        "satei.html",
-        seo_satei(_base(request)),
-        dataset=dataset.model_dump(),
+def satei_page(request: Request) -> HTMLResponse:
+    # 旧「価格査定シミュレーション」は相場シミュレーター（/estimate）に統合した。
+    # 静的配信ではサーバー側の転送ができないため、meta refresh で転送する。
+    target = "/estimate"
+    html = (
+        '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">'
+        '<meta name="robots" content="noindex,follow">'
+        f'<link rel="canonical" href="{_base(request)}{target}">'
+        f'<meta http-equiv="refresh" content="0; url={target}">'
+        '<title>相場シミュレーターへ移動します</title></head><body>'
+        f'<p><a href="{target}">相場シミュレーター</a>へ移動します。</p>'
+        "</body></html>"
     )
+    return HTMLResponse(html)
 
 
 @router.get("/search", response_class=HTMLResponse)
-def search_page(
-    request: Request, q: str = "", db: Session = Depends(get_db)
-) -> HTMLResponse:
-    results = services.search_municipalities(db, q, limit=30) if q.strip() else []
-    districts = services.search_districts(db, q, limit=15) if q.strip() else []
-    stations = services.search_stations(db, q, limit=15) if q.strip() else []
-    return _render(
-        request,
-        "search.html",
-        seo_search(_base(request), q, len(results)),
-        query=q,
-        results=results,
-        districts=districts,
-        stations=stations,
-    )
+def search_page(request: Request, q: str = "") -> HTMLResponse:
+    # 結果はブラウザ側で /data/search/ から描く（公開サイトと開発サーバーで同じ動きにする）
+    return _render(request, "search.html", seo_search(_base(request), q, 0), query=q)
 
 
 @router.get("/news", response_class=HTMLResponse)
@@ -275,17 +325,40 @@ def regional_news_municipality_page(
 def rankings_page(
     request: Request, sort: str = "volume", db: Session = Depends(get_db)
 ) -> HTMLResponse:
-    if sort not in ("volume", "price"):
-        sort = "volume"
-    items = services.get_rankings(db, sort=sort, limit=50)
-    title = "取引件数ランキング" if sort == "volume" else "平均価格ランキング"
+    from app.api.value_insights import FEATURE_RANKING_META
+
+    # 旧 ?sort= はパス形式へ（静的配信でも解決できるように）
+    if sort in FEATURE_RANKING_META and sort != "volume":
+        return RedirectResponse(url=f"/rankings/{sort}", status_code=301)
+    return rankings_kind_page(request, kind="volume", db=db)
+
+
+@router.get("/rankings/volume", response_class=HTMLResponse)
+def rankings_volume_redirect() -> RedirectResponse:
+    return RedirectResponse(url="/rankings", status_code=301)
+
+
+@router.get("/rankings/{kind}", response_class=HTMLResponse)
+def rankings_kind_page(
+    request: Request, kind: str = "volume", db: Session = Depends(get_db)
+) -> HTMLResponse:
+    from app.api.value_insights import FEATURE_RANKING_META, get_feature_rankings, ranking_tabs
+
+    if kind not in FEATURE_RANKING_META:
+        kind = "volume"
+    meta = FEATURE_RANKING_META[kind]
+    items = get_feature_rankings(db, kind=kind, limit=50)
     return _render(
         request,
         "rankings.html",
-        seo_rankings(_base(request), sort, items),
+        seo_rankings(_base(request), kind, items, title=meta["title"]),
         items=items,
-        sort=sort,
-        title=title,
+        sort=kind,
+        title=meta["title"],
+        description=meta["description"],
+        metric_label=meta["metric_label"],
+        secondary_label="平均地価" if kind == "land-price-growth" else None,
+        ranking_tabs=ranking_tabs(),
     )
 
 
@@ -339,20 +412,6 @@ def report_page(
     )
 
 
-class BetaSignupBody(BaseModel):
-    email: str
-
-
-@router.post("/api/beta-signup")
-def beta_signup(body: BetaSignupBody) -> dict[str, str]:
-    data_dir = Path(__file__).resolve().parents[3] / "data"
-    data_dir.mkdir(parents=True, exist_ok=True)
-    path = data_dir / "beta_signups.txt"
-    with path.open("a", encoding="utf-8") as f:
-        f.write(f"{body.email}\n")
-    return {"status": "ok", "message": "登録ありがとうございます。正式版でご連絡します。"}
-
-
 @router.get("/price/{prefecture_slug}", response_class=HTMLResponse)
 def prefecture_page(
     request: Request, prefecture_slug: str, db: Session = Depends(get_db)
@@ -364,10 +423,25 @@ def prefecture_page(
     chart_data = services.get_prefecture_chart_data(db, prefecture, municipalities)
     chart_dict = chart_data.model_dump()
     regional_news = get_regional_news(prefecture.name_ja, prefecture.slug, limit=6)
-    intro = build_prefecture_intro(
-        prefecture.name_ja, len(municipalities), chart_dict
+    _, pref_summaries = get_all_type_summaries(db)
+    type_summary = pref_summaries.get(prefecture.code)
+    land_years = chart_data.land_price_yearly
+    land_latest = (
+        {
+            "latest_year": land_years[-1].survey_year,
+            "point_count": land_years[-1].point_count,
+            "avg_unit_price": land_years[-1].avg_unit_price,
+            "yoy_change_avg": land_years[-1].yoy_avg_price_pct,
+        }
+        if land_years
+        else None
     )
-    faq = build_prefecture_faq(prefecture.name_ja, len(municipalities), chart_dict)
+    intro = build_prefecture_intro(
+        prefecture.name_ja, len(municipalities), chart_dict, type_summary=type_summary
+    )
+    faq = build_prefecture_faq(
+        prefecture.name_ja, len(municipalities), chart_dict, type_summary=type_summary
+    )
     return _render(
         request,
         "prefecture.html",
@@ -384,6 +458,8 @@ def prefecture_page(
         regional_news=regional_news,
         intro_text=intro,
         faq=faq,
+        type_summary=type_summary,
+        land_latest=land_latest,
     )
 
 
@@ -428,9 +504,17 @@ def municipality_page(
             detail.name_ja,
             detail.slug,
             total_transactions=detail.total_transactions,
-            recent_avg_price=detail.recent_avg_price,
+            # 説明文の価格は種別を混ぜた平均ではなく中古マンションの中央値
+            recent_avg_price=(
+                detail.type_summary.mansion.median_price
+                if detail.type_summary and detail.type_summary.mansion
+                else None
+            ),
             latest_year=detail.latest_year,
             stats_updated_at=detail.stats_updated_at,
+            population=detail.estat_insights.population
+            if detail.estat_insights and detail.estat_insights.available
+            else None,
             land_avg_unit_price=land.avg_unit_price if land else None,
             land_yoy=land.yoy_change_avg if land else None,
             faq_items=faq,
@@ -442,6 +526,51 @@ def municipality_page(
         stations=services.list_stations_for_municipality(
             db, municipality.code, prefecture.code, limit=12
         ),
+    )
+
+
+@router.get(
+    "/price/{prefecture_slug}/{municipality_slug}/area/{area_slug}",
+    response_class=HTMLResponse,
+)
+def district_page(
+    request: Request,
+    prefecture_slug: str,
+    municipality_slug: str,
+    area_slug: str,
+    db: Session = Depends(get_db),
+) -> HTMLResponse:
+    prefecture, municipality, district = resolve_district(
+        db, prefecture_slug, municipality_slug, area_slug
+    )
+    if not prefecture or not municipality or not district:
+        raise HTTPException(status_code=404, detail="地区が見つかりません")
+    detail = get_district_detail(db, prefecture, municipality, district)
+    if detail.slug != area_slug and area_slug == district.code:
+        return RedirectResponse(
+            url=f"/price/{prefecture.slug}/{municipality.slug}/area/{detail.slug}",
+            status_code=301,
+        )
+    return _render(
+        request,
+        "district.html",
+        seo_district(
+            _base(request),
+            detail.prefecture_name,
+            detail.prefecture_slug,
+            detail.municipality_name,
+            detail.municipality_slug,
+            detail.name,
+            detail.slug,
+            total_transactions=detail.total_transactions,
+            # 説明文の価格は種別を混ぜた平均ではなく中古マンションの中央値
+            recent_avg_price=(
+                detail.type_summary.mansion.median_price
+                if detail.type_summary and detail.type_summary.mansion
+                else None
+            ),
+        ),
+        detail=detail,
     )
 
 
@@ -467,22 +596,43 @@ def compare_page(
     b: str = "",
     db: Session = Depends(get_db),
 ) -> HTMLResponse:
-    compare = None
-    left_name = right_name = None
-    if a and b and "/" in a and "/" in b:
-        a_parts = a.split("/", 1)
-        b_parts = b.split("/", 1)
-        compare = services.get_compare_view(db, a_parts[0], a_parts[1], b_parts[0], b_parts[1])
-        if compare:
-            left_name = f"{compare.left.prefecture_name}{compare.left.name_ja}"
-            right_name = f"{compare.right.prefecture_name}{compare.right.name_ja}"
+    # ?a=&b= の結果は compare.js が /data/compare/ から描く（公開サイトと同じ動き）
+    return _render(
+        request,
+        "compare.html",
+        seo_compare(_base(request), None, None),
+        compare=None,
+        param_a=a,
+        param_b=b,
+        popular_compares=services.POPULAR_COMPARES,
+    )
+
+
+@router.get(
+    "/compare/{a_pref}/{a_muni}/vs/{b_pref}/{b_muni}",
+    response_class=HTMLResponse,
+)
+def compare_pair_page(
+    request: Request,
+    a_pref: str,
+    a_muni: str,
+    b_pref: str,
+    b_muni: str,
+    db: Session = Depends(get_db),
+) -> HTMLResponse:
+    compare = services.get_compare_view(db, a_pref, a_muni, b_pref, b_muni)
+    if not compare:
+        raise HTTPException(status_code=404, detail="比較対象の市区町村が見つかりません")
+    left_name = f"{compare.left.prefecture_name}{compare.left.name_ja}"
+    right_name = f"{compare.right.prefecture_name}{compare.right.name_ja}"
     return _render(
         request,
         "compare.html",
         seo_compare(_base(request), left_name, right_name),
         compare=compare,
-        param_a=a,
-        param_b=b,
+        param_a=f"{a_pref}/{a_muni}",
+        param_b=f"{b_pref}/{b_muni}",
+        popular_compares=services.POPULAR_COMPARES,
     )
 
 

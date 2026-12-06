@@ -1,7 +1,15 @@
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
 data/
 backend/.venv/
 public_site/
 __pycache__/
 *.pyc
 .DS_Store
+
+# CSS 生成用（tools/build_css.sh）
+tools/tailwind/node_modules/

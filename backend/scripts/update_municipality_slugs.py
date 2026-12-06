@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sqlalchemy import select
 
 from app.db import Municipality, SessionLocal, init_db
+from app.utils.names import ward_base_name
 from app.utils.slugify import dedupe_slug, municipality_slug
 
 
@@ -24,7 +25,8 @@ def main() -> None:
         for muni in municipalities:
             pref = muni.prefecture_code
             used.setdefault(pref, set())
-            base_slug = municipality_slug(muni.name_ja, muni.code)
+            # 表示名は「横浜市中区」形式だが、URL は従来どおり区名だけから作る（URL を変えない）
+            base_slug = municipality_slug(ward_base_name(muni.code, muni.name_ja), muni.code)
             slug = base_slug
             if slug in used[pref]:
                 slug = dedupe_slug(f"{base_slug}-{muni.code}", muni.code)
