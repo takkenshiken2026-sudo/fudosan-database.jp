@@ -612,29 +612,47 @@
   }
 
   // --- Tab navigation ---
+  // 旧ページ（「詳細 ▼」のドロップダウン付き）: メニューが横スクロール枠に切り取られて
+  // 開けなかったため、中のタブを取り出して横一列に並べ直す。
+  const moreWrap = document.getElementById("muni-more-tabs");
+  if (moreWrap) {
+    moreWrap.querySelectorAll("#muni-more-tabs-menu [data-tab]").forEach((b) => {
+      b.className = "tab-inactive shrink-0 px-4 py-3 text-sm whitespace-nowrap transition";
+      moreWrap.parentNode.insertBefore(b, moreWrap);
+    });
+    moreWrap.remove();
+  }
+
+  // タブ列が横にスクロールできるとき、右端に「続きあり」の目印を出す
+  document.querySelectorAll(".subnav-sticky .overflow-x-auto").forEach((bar) => {
+    bar.classList.add("subnav-scroll");
+    const update = () => bar.classList.toggle("has-more-right", bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 4);
+    bar.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    update();
+  });
+
   const tabBtns = document.querySelectorAll("[data-tab]");
   const tabPanels = document.querySelectorAll("[data-tab-panel]");
-  const moreWrap = document.getElementById("muni-more-tabs");
-  const moreBtn = document.getElementById("muni-more-tabs-btn");
-  const moreMenu = document.getElementById("muni-more-tabs-menu");
-  const secondaryTabs = new Set(["property", "land", "stations", "news"]);
 
   function setActiveTab(target) {
     tabBtns.forEach((b) => {
       const active = b.dataset.tab === target;
       b.classList.toggle("tab-active", active);
       b.classList.toggle("tab-inactive", !active);
+      b.setAttribute("aria-selected", active ? "true" : "false");
+      if (active) {
+        // 横スクロールのタブ列で、選んだタブが見える位置までずらす（ページ自体は動かさない）
+        const bar = b.parentElement;
+        if (bar && bar.scrollWidth > bar.clientWidth) {
+          const left = b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2;
+          bar.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
+        }
+      }
     });
     tabPanels.forEach((panel) => {
       panel.classList.toggle("hidden", panel.dataset.tabPanel !== target);
     });
-    if (moreBtn) {
-      const secondaryActive = secondaryTabs.has(target);
-      moreBtn.classList.toggle("tab-active", secondaryActive);
-      moreBtn.classList.toggle("tab-inactive", !secondaryActive);
-      moreBtn.setAttribute("aria-expanded", "false");
-    }
-    if (moreMenu) moreMenu.classList.add("hidden");
     const activePanel = document.querySelector(`[data-tab-panel="${target}"]`);
     if (activePanel) {
       requestAnimationFrame(() => {
@@ -658,20 +676,6 @@
 
     activateFromHash();
     window.addEventListener("hashchange", activateFromHash);
-  }
-
-  if (moreBtn && moreMenu) {
-    moreBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const open = moreMenu.classList.toggle("hidden") === false;
-      moreBtn.setAttribute("aria-expanded", open ? "true" : "false");
-    });
-    document.addEventListener("click", (e) => {
-      if (!moreWrap?.contains(e.target)) {
-        moreMenu.classList.add("hidden");
-        moreBtn.setAttribute("aria-expanded", "false");
-      }
-    });
   }
 
   // --- レポート作成: 市区町村を選ぶとレポートページへ移動 ---

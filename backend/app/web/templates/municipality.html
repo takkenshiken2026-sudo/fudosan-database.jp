@@ -59,37 +59,26 @@
   </div>
 </section>
 
-{# Sticky tab nav — 主要4 + 詳細 #}
+{# Sticky tab nav — 全タブを1列に並べ、狭い画面では横スクロール（ドロップダウンはスクロール枠に切り取られて開けなかった） #}
+{% set tab_cls = "shrink-0 px-4 py-3 text-sm whitespace-nowrap transition" %}
 <nav class="subnav-sticky border-b border-slate-200 no-print" aria-label="ページ内セクション">
-  <div class="max-w-6xl mx-auto px-4 flex items-center gap-1 overflow-x-auto">
-    <button type="button" data-tab="overview" class="tab-active px-4 py-3 text-sm whitespace-nowrap transition">概要</button>
+  <div class="subnav-scroll max-w-6xl mx-auto px-4 flex items-center gap-1 overflow-x-auto" role="tablist" id="muni-tabs">
+    <button type="button" role="tab" aria-selected="true" data-tab="overview" class="tab-active {{ tab_cls }}">概要</button>
     {% if detail.estat_insights and detail.estat_insights.available %}
-    <button type="button" data-tab="demographics" class="tab-inactive px-4 py-3 text-sm whitespace-nowrap transition">暮らし・人口</button>
+    <button type="button" role="tab" aria-selected="false" data-tab="demographics" class="tab-inactive {{ tab_cls }}">暮らし・人口</button>
     {% endif %}
     {% if detail.purchase_insights and (detail.purchase_insights.market_summary or detail.purchase_insights.price_bracket_stats or detail.purchase_insights.floor_plan_stats or detail.purchase_insights.age_bucket_stats or detail.purchase_insights.district_hotspots) %}
-    <button type="button" data-tab="insights" class="tab-inactive px-4 py-3 text-sm whitespace-nowrap transition">購入の参考</button>
+    <button type="button" role="tab" aria-selected="false" data-tab="insights" class="tab-inactive {{ tab_cls }}">購入の参考</button>
     {% endif %}
-    <button type="button" data-tab="transactions" class="tab-inactive px-4 py-3 text-sm whitespace-nowrap transition">取引事例</button>
-
-    <div class="relative ml-1 shrink-0" id="muni-more-tabs">
-      <button type="button" id="muni-more-tabs-btn"
-              class="tab-inactive px-3 py-3 text-sm whitespace-nowrap transition inline-flex items-center gap-1"
-              aria-expanded="false" aria-haspopup="true" aria-controls="muni-more-tabs-menu">
-        詳細
-        <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-      </button>
-      <div id="muni-more-tabs-menu"
-           class="hidden absolute right-0 top-full mt-1 min-w-[10rem] rounded-xl border border-slate-200 bg-white py-1 shadow-lg z-50">
-        <button type="button" data-tab="property" class="block w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-brand-50 hover:text-brand-700">物件種別</button>
-        {% if detail.land_prices and detail.land_prices.point_count > 0 %}
-        <button type="button" data-tab="land" class="block w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-brand-50 hover:text-brand-700">地価公示</button>
-        {% endif %}
-        {% if stations %}
-        <button type="button" data-tab="stations" class="block w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-brand-50 hover:text-brand-700">鉄道駅</button>
-        {% endif %}
-        <button type="button" data-tab="news" class="block w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-brand-50 hover:text-brand-700">参考ニュース</button>
-      </div>
-    </div>
+    <button type="button" role="tab" aria-selected="false" data-tab="transactions" class="tab-inactive {{ tab_cls }}">取引事例</button>
+    <button type="button" role="tab" aria-selected="false" data-tab="property" class="tab-inactive {{ tab_cls }}">物件種別</button>
+    {% if detail.land_prices and detail.land_prices.point_count > 0 %}
+    <button type="button" role="tab" aria-selected="false" data-tab="land" class="tab-inactive {{ tab_cls }}">地価公示</button>
+    {% endif %}
+    {% if stations %}
+    <button type="button" role="tab" aria-selected="false" data-tab="stations" class="tab-inactive {{ tab_cls }}">鉄道駅</button>
+    {% endif %}
+    <button type="button" role="tab" aria-selected="false" data-tab="news" class="tab-inactive {{ tab_cls }}">参考ニュース</button>
   </div>
 </nav>
 
@@ -98,7 +87,7 @@
 <div class="min-w-0">
 
   {# Tab: Overview — 判断 → 指標 → 類似 → 根拠グラフ #}
-  <div data-tab-panel="overview">
+  <div role="tabpanel" data-tab-panel="overview">
     {% if detail.purchase_insights %}
     {% set pi = detail.purchase_insights %}
     <div class="flex items-end justify-between gap-3 mb-4">
@@ -274,7 +263,7 @@
 
   {# Tab: Demographics (e-Stat) #}
   {% if detail.estat_insights and detail.estat_insights.available %}
-  <div data-tab-panel="demographics" class="hidden">
+  <div role="tabpanel" data-tab-panel="demographics" class="hidden">
     <h2 class="text-lg font-bold mb-2">暮らし・人口統計</h2>
     <p class="text-sm text-slate-500 mb-6">
       国勢調査・社会・人口統計体系・住宅・土地統計調査に基づく市区町村データです。
@@ -367,7 +356,7 @@
   {% endif %}
 
   {# Tab: Property #}
-  <div data-tab-panel="property" class="hidden">
+  <div role="tabpanel" data-tab-panel="property" class="hidden">
     {% if detail.property_stats %}
     {% set display_property_stats = detail.property_stats
       | selectattr('trade_year', 'equalto', detail.latest_year)
@@ -416,7 +405,7 @@
   {# Tab: Purchase insights #}
   {% set pi = detail.purchase_insights %}
   {% if pi and (pi.market_summary or pi.price_bracket_stats or pi.floor_plan_stats or pi.age_bucket_stats or pi.district_hotspots) %}
-  <div data-tab-panel="insights" class="hidden">
+  <div role="tabpanel" data-tab-panel="insights" class="hidden">
     <h2 class="text-lg font-bold mb-2">購入・売却の参考データ</h2>
     <p class="text-sm text-slate-500 mb-6">{{ pi.period_label }}の取引価格（{{ pi.sample_years }}年分）に基づく集計です。匿名化された公示データのため、個別物件の条件とは異なります。</p>
 
@@ -733,7 +722,7 @@
   {% endif %}
 
   {# Tab: Transactions #}
-  <div data-tab-panel="transactions" class="hidden"
+  <div role="tabpanel" data-tab-panel="transactions" class="hidden"
        id="tx-panel"
        data-pref="{{ detail.prefecture_slug }}"
        data-muni="{{ detail.slug }}">
@@ -794,7 +783,7 @@
 
   {# Tab: Land prices #}
   {% if detail.land_prices and detail.land_prices.point_count > 0 %}
-  <div data-tab-panel="land" class="hidden">
+  <div role="tabpanel" data-tab-panel="land" class="hidden">
     <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
       {{ stat_card('地点数', format_count(detail.land_prices.point_count)) }}
       {{ stat_card('平均地価', format_yen_per_sqm(detail.land_prices.avg_unit_price)) }}
@@ -858,7 +847,7 @@
   {% endif %}
 
   {# Tab: Regional news #}
-  <div data-tab-panel="news" class="hidden">
+  <div role="tabpanel" data-tab-panel="news" class="hidden">
     <div class="flex items-center justify-between gap-4 mb-2">
       <h2 class="text-lg font-bold">相場判断の参考ニュース</h2>
       <a href="/news/area/{{ detail.prefecture_slug }}/{{ detail.slug }}"
@@ -879,7 +868,7 @@
 
   {# Tab: Stations #}
   {% if stations %}
-  <div data-tab-panel="stations" class="hidden">
+  <div role="tabpanel" data-tab-panel="stations" class="hidden">
     <h2 class="text-lg font-bold mb-4">{{ detail.prefecture_name }}{{ detail.name_ja }}周辺の鉄道駅</h2>
     <p class="text-sm text-slate-500 mb-4">地価公示の最寄駅情報と位置データから推定した周辺駅です。</p>
     <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">

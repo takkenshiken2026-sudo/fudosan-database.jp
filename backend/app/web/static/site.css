@@ -88,15 +88,19 @@ table td {
   color: #334155;
 }
 
-#muni-more-tabs-menu button.tab-active {
-  background: #f0f9ff;
-  color: #0284c7;
-  font-weight: 600;
-  border-bottom: none;
+/* 市区町村ページのタブ列: 横スクロールのつまみを隠す（スクロール自体はできる） */
+.subnav-scroll {
+  scrollbar-width: none;
 }
 
-#muni-more-tabs-menu button.tab-inactive {
-  border-bottom: none;
+.subnav-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* 右にまだタブがあるときだけ、右端を薄くして続きがあることを示す */
+.subnav-scroll.has-more-right {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
 }
 
 /* Charts */
