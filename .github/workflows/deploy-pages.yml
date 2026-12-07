@@ -53,18 +53,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: 空き容量を作る（DB 展開とビルド出力のため）
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
           df -h /
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-          cache: pip
-          cache-dependency-path: backend/requirements.txt
 
       - name: DB を取り出す
         id: db
@@ -88,7 +86,7 @@ jobs:
               sys.exit("中止: 取引データが少なすぎます。本番を空のデータで上書きしないよう公開を止めます。")
           PY
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         if: steps.db.outputs.found == 'true'
         with:
           node-version: "20"
