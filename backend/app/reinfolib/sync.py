@@ -158,6 +158,7 @@ def sync_transactions_for_city_period(
     year: int,
     quarter: int,
     prefecture_code: Optional[str] = None,
+    skip_statuses: tuple[str, ...] = ("done", "empty"),
 ) -> dict[str, int]:
     checkpoint = db.scalar(
         select(SyncCheckpoint).where(
@@ -167,7 +168,7 @@ def sync_transactions_for_city_period(
             SyncCheckpoint.trade_quarter == quarter,
         )
     )
-    if checkpoint and checkpoint.status in ("done", "empty"):
+    if checkpoint and checkpoint.status in skip_statuses:
         return {"skipped": 1, "inserted": 0, "duplicates": 0, "fetched": 0}
 
     started = datetime.utcnow()
@@ -255,7 +256,11 @@ def sync_transactions(
     to_year: int,
     prefecture_code: Optional[str] = None,
     skip_done: bool = True,
+    retry_empty: bool = False,
 ) -> dict[str, int]:
+    """skip_done=False なら取得済みも全部取り直す（重複は record_hash で除く）。
+    retry_empty=True なら「空」だった区画（取得時点で未公開だった四半期など）を取り直す。"""
+    skip_statuses: tuple[str, ...] = (("done",) if retry_empty else ("done", "empty")) if skip_done else ()
     totals = {
         "jobs": 0,
         "skipped": 0,
@@ -274,7 +279,7 @@ def sync_transactions(
                 SyncCheckpoint.trade_quarter,
             ).where(
                 SyncCheckpoint.sync_type == "transactions",
-                SyncCheckpoint.status.in_(("done", "empty")),
+                SyncCheckpoint.status.in_(skip_statuses),
             )
         ).all()
         done_keys = {(row[0], row[1], row[2]) for row in rows if row[0] and row[1] and row[2]}
@@ -298,6 +303,7 @@ def sync_transactions(
                         year=year,
                         quarter=quarter,
                         prefecture_code=pref_code,
+                        skip_statuses=skip_statuses,
                     )
                 except Exception:
                     db.rollback()

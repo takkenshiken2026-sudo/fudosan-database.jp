@@ -1,128 +1,142 @@
 name: Build & Deploy Site
 
-# 静的サイトをビルドして gh-pages へ公開する（手動実行のみ）。
+# 全ページをビルド・検査して gh-pages（https://fudosan-database.jp/）へ公開する。
 #
-# 注意: 本番 DB（data/reinfolib.db）は約12GBあり、リリース添付（1ファイル2GBまで）にも
-# Actions キャッシュ（10GBまで）にも載らない。そのため現状このワークフローは DB を用意できず、
-# 2026年7月以降、push・毎週の定期実行がすべて「Guard against empty-data deploy」で失敗していた。
-# 自動実行（push / schedule）は止め、DB を CI に渡せるようになった時だけ手動で使う。
+# いつ動くか:
+#   - main に push されたとき（サイトに関わるファイルが変わった場合）
+#   - 毎月のデータ更新（update-data.yml）が終わったとき
+#   - 手動（Actions 画面の Run workflow。dry_run を付けると公開せずにビルドと検査だけ行う）
 #
-# 通常の全ページ公開はローカルで scripts/deploy-gh-pages.sh を実行する。
-# 計測タグだけの反映は inject-ga-pages.yml が DB なしで行う。
+# DB はリリース「data-db」から取り出す（作り方は scripts/upload-db.sh / tools/db_release.py）。
+# リリースが無いときは警告を出して何もせず終わる（失敗にはしない）。
 #
-# 取引データが極端に少ない場合はデプロイを中止し、本番の空データ上書きを防ぐ。
+# 本番を壊さないための止め:
+#   1. 取引データが MIN_TRANSACTIONS 件未満なら中止
+#   2. tools/check_static_site.py でリンク切れ・サーバー処理への依存があれば中止
+#   3. ページ数が前回公開の 90% 未満なら中止（allow_shrink を付けた手動実行のみ通す）
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "tools/**"
+      - "scripts/ci-fetch-db.sh"
+      - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
     inputs:
-      full_build:
-        description: "全ページを静的生成（時間がかかります）"
-        required: false
-        default: "true"
-        type: choice
-        options: ["true", "false"]
+      dry_run:
+        description: "公開せずにビルドと検査だけ行う"
+        type: boolean
+        default: false
+      allow_shrink:
+        description: "ページ数が前回より大きく減っても公開する"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
+# 実行中のビルドは止めず、次の 1 件だけ待たせる（古い待ちは新しいものに置き換わる）
 concurrency:
   group: deploy-pages
   cancel-in-progress: false
 
 env:
   SITE_URL: https://fudosan-database.jp
-  GITHUB_PAGES_CNAME: fudosan-database.jp
-  MIN_TRANSACTIONS: "5000"
+  MIN_TRANSACTIONS: "1000000"
+  GOOGLE_SITE_VERIFICATION: ${{ secrets.GOOGLE_SITE_VERIFICATION }}
+  GOOGLE_SITE_VERIFICATION_FILE: ${{ secrets.GOOGLE_SITE_VERIFICATION_FILE }}
 
 jobs:
   build-deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
+
+      - name: 空き容量を作る（DB 展開とビルド出力のため）
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
 
-      - name: Restore data DB from cache
-        id: dbcache
-        uses: actions/cache@v4
-        with:
-          path: data/reinfolib.db
-          key: reinfolib-db-v1
-
-      - name: Seed DB from data-seed release (cache miss only)
-        if: steps.dbcache.outputs.cache-hit != 'true'
+      - name: DB を取り出す
+        id: db
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          mkdir -p data
-          if gh release download data-seed \
-               --repo "$GITHUB_REPOSITORY" \
-               --pattern "reinfolib.db" \
-               --output data/reinfolib.db 2>/dev/null; then
-            echo "Seeded data/reinfolib.db from 'data-seed' release."
-          else
-            echo "::warning::'data-seed' リリースが見つかりません。DB を用意できませんでした。"
-          fi
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci-fetch-db.sh
 
-      - name: Install dependencies
+      - name: 依存関係
+        if: steps.db.outputs.found == 'true'
         run: pip install -r backend/requirements.txt
 
-      - name: Guard against empty-data deploy
+      - name: データ量の確認
+        if: steps.db.outputs.found == 'true'
         run: |
           python3 - <<'PY'
           import os, sqlite3, sys
-          db = "data/reinfolib.db"
-          if not os.path.exists(db):
-              sys.exit("ABORT: data/reinfolib.db がありません。"
-                       "『data-seed』リリースに reinfolib.db をアップロードしてください。")
-          try:
-              con = sqlite3.connect(db)
-              n = con.execute("SELECT COUNT(*) FROM trade_transactions").fetchone()[0]
-          except Exception as e:
-              sys.exit(f"ABORT: DB を読み取れません: {e}")
-          finally:
-              try:
-                  con.close()
-              except Exception:
-                  pass
-          threshold = int(os.environ.get("MIN_TRANSACTIONS", "5000"))
-          print(f"trade_transactions = {n:,} (threshold {threshold:,})")
-          if n < threshold:
-              sys.exit(f"ABORT: 取引データが少なすぎます（{n} < {threshold}）。"
-                       "本番の空データ上書きを防ぐためデプロイを中止します。")
-          print("OK: データ量は十分です。デプロイを続行します。")
+          n = sqlite3.connect("data/reinfolib.db").execute("SELECT COUNT(*) FROM trade_transactions").fetchone()[0]
+          need = int(os.environ["MIN_TRANSACTIONS"])
+          print(f"取引データ {n:,} 件（下限 {need:,} 件）")
+          if n < need:
+              sys.exit("中止: 取引データが少なすぎます。本番を空のデータで上書きしないよう公開を止めます。")
           PY
 
-      - name: Prewarm purchase insights
-        run: python3 tools/prewarm_purchase_insights.py --jobs 2
+      - uses: actions/setup-node@v4
+        if: steps.db.outputs.found == 'true'
+        with:
+          node-version: "20"
 
-      - name: Build static site
-        run: |
-          ARGS="--full"
-          if [ "${{ github.event.inputs.full_build }}" = "false" ]; then
-            ARGS=""
-          fi
-          python3 tools/build_public_site.py --jobs 2 $ARGS
+      - name: CSS 生成
+        if: steps.db.outputs.found == 'true'
+        run: bash tools/build_css.sh
 
-      - name: Verify build output
-        run: |
-          test -f public_site/index.html || { echo "ABORT: ビルド結果が空です"; exit 1; }
-          test -f public_site/satei/index.html && echo "査定ページを生成しました" || echo "::warning::satei ページが生成されていません"
+      - name: 購入参考データの事前計算
+        if: steps.db.outputs.found == 'true'
+        run: python3 tools/prewarm_purchase_insights.py --jobs 4
 
-      - name: Deploy to gh-pages
+      - name: 全ページ生成
+        if: steps.db.outputs.found == 'true'
+        run: python3 tools/build_public_site.py --full --jobs 4
+
+      - name: 公開前の検査（リンク切れ・サーバー処理への依存）
+        if: steps.db.outputs.found == 'true'
+        run: python3 tools/check_static_site.py public_site
+
+      - name: ページ数の確認（前回公開との比較）
+        id: pages
+        if: steps.db.outputs.found == 'true'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          ALLOW_SHRINK: ${{ inputs.allow_shrink }}
         run: |
+          now=$(find public_site -name index.html | wc -l)
+          echo "count=$now" >> "$GITHUB_OUTPUT"
+          prev=$(gh api "repos/$GITHUB_REPOSITORY/commits/gh-pages" --jq .commit.message 2>/dev/null | grep -o 'pages=[0-9]*' | cut -d= -f2 || true)
+          echo "今回 ${now} ページ / 前回 ${prev:-不明} ページ"
+          if [[ -n "$prev" && "$now" -lt $(( prev * 9 / 10 )) && "$ALLOW_SHRINK" != "true" ]]; then
+            echo "::error::ページ数が前回の 90% 未満です。意図した変更なら allow_shrink を付けて手動実行してください。"
+            exit 1
+          fi
+
+      - name: gh-pages へ公開
+        if: steps.db.outputs.found == 'true' && inputs.dry_run != true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          [[ -f public_site/CNAME ]] || echo "fudosan-database.jp" > public_site/CNAME
           cd public_site
           git init -q
           git checkout -q -b gh-pages
           git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "Deploy static site $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push -f \
-            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
-            gh-pages
-          echo "Deployed to gh-pages."
+          git commit -q -m "Deploy static site $(date -u +%Y-%m-%dT%H:%MZ) main@${GITHUB_SHA::9} pages=${{ steps.pages.outputs.count }}"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+          echo "公開しました: $SITE_URL/（反映まで数分）"

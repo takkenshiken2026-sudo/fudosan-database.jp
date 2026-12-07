@@ -76,6 +76,9 @@ def main() -> None:
     transactions.add_argument("--api-key", default=settings.reinfolib_api_key)
     transactions.add_argument("--sleep", type=float, default=settings.sync_sleep_seconds)
     transactions.add_argument("--force", action="store_true", help="完了済みも再取得")
+    transactions.add_argument(
+        "--retry-empty", action="store_true", help="空だった区画（取得時に未公開だった四半期など）を再取得"
+    )
 
     land_prices = sub.add_parser("sync-land-prices", help="地価公示同期（XPT002）")
     land_prices.add_argument("--prefecture", help="都道府県コード（例: 13）")
@@ -85,6 +88,9 @@ def main() -> None:
     land_prices.add_argument("--api-key", default=settings.reinfolib_api_key)
     land_prices.add_argument("--sleep", type=float, default=settings.sync_sleep_seconds)
     land_prices.add_argument("--force", action="store_true", help="完了済みも再取得")
+    land_prices.add_argument(
+        "--retry-empty", action="store_true", help="空だった区画（取得時に未公開だった年など）を再取得"
+    )
     land_prices.add_argument(
         "--reference-year",
         type=int,
@@ -223,6 +229,7 @@ def main() -> None:
                 to_year=args.to_year,
                 prefecture_code=args.prefecture,
                 skip_done=not args.force,
+                retry_empty=args.retry_empty,
             )
             print(stats)
 
@@ -238,6 +245,7 @@ def main() -> None:
                 skip_done=not args.force,
                 skip_empty_tiles=not args.no_skip_empty_tiles,
                 reference_year=args.reference_year,
+                retry_empty=args.retry_empty,
             )
             print(stats)
 
@@ -284,7 +292,7 @@ def main() -> None:
                     municipality_codes=codes,
                     from_year=from_year,
                     to_year=to_year,
-                    skip_done=False,
+                    skip_done=True,  # done / empty は飛ばし、failed だけ取り直す
                 )
                 print(stats)
             else:
@@ -294,7 +302,7 @@ def main() -> None:
                     client,
                     from_year=min(years) if years else 1995,
                     to_year=max(years) if years else 2025,
-                    skip_done=False,
+                    skip_done=True,  # done / empty は飛ばし、failed だけ取り直す
                 )
                 print(stats)
 

@@ -90,6 +90,7 @@ def sync_land_prices_for_tile_year(
     y: int,
     year: int,
     prefecture_code: Optional[str] = None,
+    skip_statuses: tuple[str, ...] = ("done", "empty"),
 ) -> dict[str, int]:
     key = tile_key(zoom, x, y)
     checkpoint = db.scalar(
@@ -100,7 +101,7 @@ def sync_land_prices_for_tile_year(
             SyncCheckpoint.trade_quarter == 0,
         )
     )
-    if checkpoint and checkpoint.status in ("done", "empty"):
+    if checkpoint and checkpoint.status in skip_statuses:
         return {"skipped": 1, "inserted": 0, "duplicates": 0, "fetched": 0}
 
     started = datetime.utcnow()
@@ -204,6 +205,7 @@ def _sync_land_prices_for_year(
     prefecture_code: Optional[str],
     zoom: int,
     skip_done: bool,
+    skip_statuses: tuple[str, ...],
     done_keys: set[tuple[str, int]],
     empty_tiles: set[str],
     skip_empty_tiles: bool,
@@ -227,6 +229,7 @@ def _sync_land_prices_for_year(
                 y=y,
                 year=year,
                 prefecture_code=prefecture_code,
+                skip_statuses=skip_statuses,
             )
         except Exception:
             db.rollback()
@@ -249,7 +252,9 @@ def sync_land_prices(
     skip_done: bool = True,
     skip_empty_tiles: bool = True,
     reference_year: Optional[int] = None,
+    retry_empty: bool = False,
 ) -> dict[str, int]:
+    skip_statuses: tuple[str, ...] = (("done",) if retry_empty else ("done", "empty")) if skip_done else ()
     ref_year = reference_year if reference_year is not None else min(to_year, 2024)
     if ref_year < from_year or ref_year > to_year:
         ref_year = to_year
@@ -273,7 +278,7 @@ def sync_land_prices(
                 SyncCheckpoint.trade_year,
             ).where(
                 SyncCheckpoint.sync_type == "land_prices",
-                SyncCheckpoint.status.in_(("done", "empty")),
+                SyncCheckpoint.status.in_(skip_statuses),
             )
         ).all()
         done_keys = {(row[0], row[1]) for row in rows if row[0] and row[1]}
@@ -286,7 +291,10 @@ def sync_land_prices(
             year=ref_year,
             prefecture_code=prefecture_code,
             zoom=zoom,
-            skip_done=skip_done,
+            # 基準年は「どのタイルが空か」を知るためだけに使う。--force / --retry-empty でも
+            # 取り直さない（海・山林などの空タイルを毎回問い合わせないため）
+            skip_done=True,
+            skip_statuses=("done", "empty"),
             done_keys=done_keys,
             empty_tiles=set(),
             skip_empty_tiles=False,
@@ -308,6 +316,7 @@ def sync_land_prices(
             prefecture_code=prefecture_code,
             zoom=zoom,
             skip_done=skip_done,
+            skip_statuses=skip_statuses,
             done_keys=done_keys,
             empty_tiles=empty_tiles,
             skip_empty_tiles=skip_empty_tiles,
